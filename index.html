@@ -78,6 +78,7 @@ textarea{resize:vertical;min-height:70px;font-size:13.5px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .qa{background:var(--card2);border:1px solid var(--line);color:var(--tx2);border-radius:99px;padding:6px 11px;font-size:12.5px;cursor:pointer}
 .qa b{color:var(--tx);font-weight:600}
+.qa.on{background:var(--blue);border-color:var(--blue);color:#06101d;font-weight:600}
 .entries .e{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .entries .e:first-child{border-top:0}
 .entries .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -182,7 +183,8 @@ const DEF = {
 };
 
 let S = load();
-const V = { tab: 'today', date: ymd(new Date()), range: 14 };
+const V = { tab: 'today', date: ymd(new Date()), range: 14, wkType: 'Running' };
+const WKT=[['Running','Run','Running'],['Walking','Walk','Walking'],['Cycling','Cycle','Cycling'],['HIIT','HIIT','HIIT'],['Strength','Strength','Strength Training'],['Other','Other','Other workout']];
 const dirty = new Set();
 let syncState = { ok: null, msg: 'Local only', at: null };
 
@@ -203,8 +205,8 @@ function migrate(st){ st=st||{}; if((st.modelVersion||1)<2){ st={...st}; delete 
 function deepMerge(a,b){ const o=Array.isArray(a)?[...a]:{...a}; for(const k in b){ if(b[k]==null) continue; o[k]=(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a&&typeof a[k]==='object')?deepMerge(a[k],b[k]):b[k]; } return o; }
 
 function load(){
-  const base={settings:JSON.parse(JSON.stringify(DEF)),log:{},health:{},weights:{}};
-  try{ const j=JSON.parse(localStorage.getItem(LS)||'null'); if(j){ base.settings=deepMerge(DEF,migrate(j.settings)); base.log=j.log||{}; base.health=j.health||{}; base.weights=j.weights||{}; } }catch(e){}
+  const base={settings:JSON.parse(JSON.stringify(DEF)),log:{},health:{},weights:{},wk:{}};
+  try{ const j=JSON.parse(localStorage.getItem(LS)||'null'); if(j){ base.settings=deepMerge(DEF,migrate(j.settings)); base.log=j.log||{}; base.health=j.health||{}; base.weights=j.weights||{}; base.wk=j.wk||{}; } }catch(e){}
   return base;
 }
 function persist(){ try{ localStorage.setItem(LS,JSON.stringify(S)); }catch(e){} }
@@ -259,9 +261,15 @@ function computeDay(date, opt={}){
   const frac=isToday?clamp((now-parseYmd(date))/86400000,0,1):(date>todayStr()?0:1);
   const rmrBase=ready?rm.v:0, rmrFull=rmrBase*par.rest;
   const rest=rmrFull*frac;
-  const wk=(h?h.workouts:[]).map(w=>{ const cls=classify(w.type); const fct=f[cls]; return {...w,cls,f:fct,adj:w.kcal*fct}; });
-  const wkWatch=sum(wk.map(w=>w.kcal));
   const activeWatch=h?h.active:0;
+  const list=[...(h?h.workouts:[]), ...((S.wk[date]||[]).map((w,i)=>({...w,m:true,mi:i})))];
+  // Apple's Active total already CONTAINS the workouts the Watch recorded, so those are carved out of it (never double counted).
+  // A workout marked "on top" wasn't recorded by the Watch, so its calories are added to the total instead.
+  const incSum=sum(list.filter(w=>!w.x).map(w=>w.kcal));
+  const scale=(activeWatch>0&&incSum>activeWatch)?activeWatch/incSum:1;   // included workouts can't exceed the total they're part of
+  const wkOver=activeWatch>0&&incSum>activeWatch*1.05+10;
+  const wk=list.map(w=>{ const cls=classify(w.type), fct=f[cls], ke=w.x?w.kcal:w.kcal*scale; return {...w,cls,f:fct,ke,adj:ke*fct}; });
+  const wkWatch=sum(wk.filter(w=>!w.x).map(w=>w.ke)), wkTop=sum(wk.filter(w=>w.x).map(w=>w.ke));
   const nonWk=Math.max(0,activeWatch-wkWatch);
   const nonWkAdj=nonWk*f.baseActive;
   const activeAdj=sum(wk.map(w=>w.adj))+nonWkAdj;
@@ -272,9 +280,9 @@ function computeDay(date, opt={}){
   const rb=relBands(par);
   const band=Math.sqrt(Math.pow(rb.rest*rest,2)+sum(wk.map(w=>Math.pow((rb[w.cls]||0.25)*w.adj,2)))+Math.pow(rb.baseActive*nonWkAdj,2))*k;
   const allowance=burnFull-set.goal.deficit;
-  return { date,isToday,frac,ready,hasHealth:!!h,formula:rm.formula,personal:par.personal,
+  return { date,isToday,frac,ready,hasHealth:!!(h&&(h.active>0||h.resting>0)),formula:rm.formula,personal:par.personal,
     eatenRaw,eaten,entries,rmrBase,rmrFull,rest,restWatch:h?h.resting:0,
-    wk,wkWatch,nonWk,nonWkAdj,activeWatch,activeAdj,tef,k,
+    wk,wkWatch,wkTop,wkOver,incSum,nonWk,nonWkAdj,activeWatch,activeAdj,tef,k,
     watchTotal:(h?h.resting+h.active:0),
     burnSoFar,burnFull,net:eaten-burnSoFar,netFull:eaten-burnFull,
     allowance,remaining:allowance-eaten,band };
@@ -325,7 +333,7 @@ function matInv(M){
 }
 function dayComps(date){
   const c=computeDay(date), x={rest:c.rmrBase,run:0,walk:0,cycle:0,hiit:0,strength:0,other:0,baseActive:c.nonWk};
-  c.wk.forEach(w=>{ x[w.cls]+=w.kcal; });
+  c.wk.forEach(w=>{ x[w.cls]+=w.ke; });
   return {x,I:c.eaten,T:c.tef};
 }
 function fitPersonal(){
@@ -427,6 +435,7 @@ function getPath(p){
   const [a,b]=p.split('/');
   if(a==='log') return S.log[b]||{entries:[]};
   if(a==='weights') return S.weights[b]==null?null:S.weights[b];
+  if(a==='wk') return (S.wk[b]&&S.wk[b].length)?S.wk[b]:null;
   if(a==='settings'){ const s=JSON.parse(JSON.stringify(S.settings)); delete s.sync; return s; }
 }
 function push(path){
@@ -453,15 +462,18 @@ async function pull(){
   if(!syncOn()){ setSync(null,'Local only'); return; }
   try{
     for(const p of [...dirty]) await flush(p);
-    const [health,log,weights,sett]=await Promise.all(['health','log','weights','settings'].map(listCol));
-    const remote={health,log,weights,settings:sett.main||null};
+    const [health,log,weights,sett,wk]=await Promise.all(['health','log','weights','settings','wk'].map(listCol));
+    const remote={health,log,weights,wk,settings:sett.main||null};
     for(const d in remote.health){ const n=normHealth(remote.health[d]); if(n) S.health[d]=n; }
+    // workouts added by hand in the app
+    for(const d in remote.wk){ if(!dirty.has('wk/'+d)&&Array.isArray(remote.wk[d])) S.wk[d]=remote.wk[d]; }
     if(remote.log) for(const d in remote.log){ if(!dirty.has('log/'+d)) S.log[d]={entries:Object.values((remote.log[d]||{}).entries||{}).filter(Boolean).map(e=>({id:e.id,t:e.t,name:e.name||'',kcal:num(e.kcal)})),skip:!!(remote.log[d]||{}).skip}; }
     if(remote.weights) for(const d in remote.weights){ if(!dirty.has('weights/'+d)) S.weights[d]=num(remote.weights[d]); }
     if(remote.settings && !dirty.has('settings')){ const sy=S.settings.sync; S.settings=deepMerge(DEF,{...migrate(remote.settings),sync:sy}); }
     // first-time upload of local-only data
     for(const d in S.log){ if(!(remote.log&&d in remote.log)&&S.log[d].entries.length) push('log/'+d); }
     for(const d in S.weights){ if(!(remote.weights&&d in remote.weights)) push('weights/'+d); }
+    for(const d in S.wk){ if(S.wk[d].length&&!(d in remote.wk)) push('wk/'+d); }
     if(!remote.settings) push('settings');
     persist();
     const ups=Object.values(S.health).map(h=>h.updated).filter(Boolean).sort();
@@ -575,9 +587,22 @@ function viewToday(){
   </div>
 
   <div class="card">
-    <h3>Workouts <span class="r">${d.wk.length?fmt(d.wkWatch)+' kcal Watch':''}</span></h3>
-    ${d.wk.length?d.wk.map(w=>`<div class="wk"><div class="tt"><i style="background:${CLS[w.cls].c}"></i>${esc(w.type)}</div><div class="kc"><b>${fmt(w.adj)}</b> <small>/ ${fmt(w.kcal)}</small></div><div class="m">${w.min?fmt(w.min)+' min · ':''}${wkExtra(w)}${CLS[w.cls].n} × ${w.f.toFixed(2)}</div><div></div><div class="bar"><b style="width:${(w.kcal/wkMax*100).toFixed(0)}%;background:${CLS[w.cls].c}"></b></div></div>`).join(''):`<div class="empty">No workouts recorded for this day.</div>`}
-    ${d.nonWk>0?`<div class="note">Plus ${fmt(d.nonWk)} kcal of everyday movement (walking around, chores) counted at ×${set.factors.baseActive.toFixed(2)}.</div>`:''}
+    <h3>Workouts <span class="r">${d.wk.length?fmt(d.wkWatch)+' kcal in Watch total'+(d.wkTop?' · +'+fmt(d.wkTop)+' on top':''):''}</span></h3>
+    ${d.wk.length?d.wk.map(w=>`<div class="wk"><div class="tt"><i style="background:${CLS[w.cls].c}"></i>${esc(w.type)}${w.x?' <span class="chip">on top</span>':''}</div><div class="kc"><b>${fmt(w.adj)}</b> <small>/ ${fmt(w.kcal)}</small>${w.m?` <button class="x" data-act="wkDel" data-i="${w.mi}" title="Remove">✕</button>`:''}</div><div class="m">${w.min?fmt(w.min)+' min · ':''}${wkExtra(w)}${CLS[w.cls].n} × ${w.f.toFixed(2)}</div><div></div><div class="bar"><b style="width:${(w.kcal/wkMax*100).toFixed(0)}%;background:${CLS[w.cls].c}"></b></div></div>`).join(''):`<div class="empty">No workouts recorded for this day.</div>`}
+    ${d.wkOver?`<div class="banner" style="margin-top:10px"><span>⚠</span><div>These workouts add up to ${fmt(d.incSum)} kcal, but the Watch's Active total is only ${fmt(d.activeWatch)}. Workouts are part of that total, so they were scaled down to fit. Use <b>Active</b> calories from the workout summary, not Total. If the Watch didn't record a workout, remove it and add it again with "on top" ticked.</div></div>`:''}
+    ${d.nonWk>0?`<div class="note">Everyday movement = Active total − workouts in it: ${fmt(d.nonWk)} kcal, counted at ×${(activeParams().f.baseActive).toFixed(2)}.</div>`:''}
+    <form data-form="wk" style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${WKT.map(([n,l])=>`<button type="button" class="qa ${V.wkType===n?'on':''}" data-act="wkType" data-v="${n}">${l}</button>`).join('')}</div>
+      <div class="grid3" style="grid-template-columns:repeat(4,1fr)">
+        <div class="fld"><label class="f">Active kcal</label><input name="kcal" inputmode="decimal" placeholder="412"></div>
+        <div class="fld"><label class="f">Minutes</label><input name="min" inputmode="decimal" placeholder="42"></div>
+        <div class="fld"><label class="f">Miles</label><input name="mi" inputmode="decimal" placeholder="opt."></div>
+        <div class="fld"><label class="f">Avg bpm</label><input name="hr" inputmode="decimal" placeholder="opt."></div>
+      </div>
+      <label class="skip" style="margin:0 0 10px"><input type="checkbox" name="x"> Watch didn't record this one, so add it on top of the Active total</label>
+      <button class="btn pri" type="submit">Add workout</button>
+      <div class="hint" style="margin-top:6px">Copy <b>Active</b> calories (not Total) from the workout summary. The Active total already includes workouts the Watch recorded, so nothing is double counted.</div>
+    </form>
   </div>
 
   <div class="card">
@@ -600,7 +625,6 @@ function viewToday(){
           <div class="fld"><label class="f">Resting kcal</label><input name="resting" inputmode="decimal" value="${S.health[date]?Math.round(S.health[date].resting):''}"></div>
           <div class="fld"><label class="f">Steps</label><input name="steps" inputmode="decimal" value="${S.health[date]&&S.health[date].steps?Math.round(S.health[date].steps):''}"></div>
         </div>
-        <div class="fld"><label class="f">Workouts, one per line: Type|kcal|min|miles|avg bpm</label><textarea name="raw" placeholder="Running|412|42|4.2|158&#10;Traditional Strength Training|240|55||">${S.health[date]?S.health[date].workouts.map(w=>`${w.type}|${Math.round(w.kcal)}|${Math.round(w.min)}|${w.mi?w.mi:''}|${w.hr?Math.round(w.hr):''}`).join('\n'):''}</textarea><div class="hint">Miles and bpm are optional. They let pace and effort be studied later.</div></div>
         <button class="btn" type="submit">Save</button>
       </form>
     </details>
@@ -931,12 +955,18 @@ document.addEventListener('submit',e=>{
   const fd=new FormData(f), kind=f.dataset.form;
   if(kind==='food'){ const k=evalKcal(fd.get('kcal')); if(!(k>0)){toast('Enter calories, e.g. 350 or 200+150');return;} addFood(fd.get('name')||'',k); }
   if(kind==='weight'){ const lb=parseFloat(fd.get('lb')); if(!(lb>50&&lb<700)){toast('Enter weight in lb');return;} S.weights[V.date]=lbToKg(lb); push('weights/'+V.date); render(); toast('Weigh-in saved'); }
-  if(kind==='health'){ S.health[V.date]={active:num(fd.get('active')),resting:num(fd.get('resting')),steps:num(fd.get('steps')),hrSamples:0,workouts:parseRaw(fd.get('raw')),updated:new Date().toISOString(),source:'manual'}; persist(); render(); toast('Saved'); }
+  if(kind==='health'){ const old=S.health[V.date]; S.health[V.date]={active:num(fd.get('active')),resting:num(fd.get('resting')),steps:num(fd.get('steps')),hrSamples:0,workouts:old?old.workouts:[],updated:new Date().toISOString(),source:'manual'}; persist(); render(); toast('Saved'); }
+  if(kind==='wk'){
+    const kcal=num(fd.get('kcal')); if(!(kcal>0)){toast('Enter the workout\'s Active calories');return;}
+    const t=WKT.find(x=>x[0]===V.wkType)||WKT[0];
+    const w={id:Math.random().toString(36).slice(2,9),type:t[2],kcal,min:num(fd.get('min')),mi:num(fd.get('mi')),hr:num(fd.get('hr')),x:fd.get('x')?1:0};
+    (S.wk[V.date]=S.wk[V.date]||[]).push(w); push('wk/'+V.date); render(); toast(t[1]+' added');
+  }
 });
 document.addEventListener('change',e=>{
   const el=e.target;
   if(el.id==='hft'||el.id==='hin'){ const ft=num(document.getElementById('hft').value), inch=num(document.getElementById('hin').value); S.settings.profile.heightIn=(ft||inch)?ft*12+inch:null; saveSettings(); render(); return; }
-  if(el.id==='file'){ const f=el.files[0]; if(!f) return; f.text().then(t=>{ try{ const j=JSON.parse(t); S.log=j.log||{}; S.weights=j.weights||{}; S.health=j.health||{}; if(j.settings){ const sy=S.settings.sync; S.settings=deepMerge(DEF,{...migrate(j.settings),sync:sy}); } persist(); if(syncOn()){ Object.keys(S.log).forEach(d=>push('log/'+d)); Object.keys(S.weights).forEach(d=>push('weights/'+d)); push('settings'); } render(); toast('Imported'); }catch(err){ toast('Not a valid export file'); } }); return; }
+  if(el.id==='file'){ const f=el.files[0]; if(!f) return; f.text().then(t=>{ try{ const j=JSON.parse(t); S.log=j.log||{}; S.weights=j.weights||{}; S.wk=j.wk||{}; S.health=j.health||{}; if(j.settings){ const sy=S.settings.sync; S.settings=deepMerge(DEF,{...migrate(j.settings),sync:sy}); } persist(); if(syncOn()){ Object.keys(S.log).forEach(d=>push('log/'+d)); Object.keys(S.weights).forEach(d=>push('weights/'+d)); push('settings'); } render(); toast('Imported'); }catch(err){ toast('Not a valid export file'); } }); return; }
   const k=el.dataset&&el.dataset.k; if(!k) return;
   let v=el.type==='checkbox'?el.checked:el.value;
   if(el.dataset.t==='num') v=v===''?null:parseFloat(v);
@@ -950,6 +980,8 @@ document.addEventListener('input',e=>{
 document.addEventListener('click',e=>{
   const a=e.target.closest('[data-act]'); if(!a) return; const act=a.dataset.act;
   switch(act){
+    case 'wkType': V.wkType=a.dataset.v; document.querySelectorAll('[data-act=wkType]').forEach(b=>b.classList.toggle('on',b===a)); break;
+    case 'wkDel': { const L=S.wk[V.date]||[]; L.splice(+a.dataset.i,1); push('wk/'+V.date); render(); break; }
     case 'tab': V.tab=a.dataset.v; window.scrollTo(0,0); render(); break;
     case 'prevDay': V.date=addDays(V.date,-1); render(); break;
     case 'nextDay': if(V.date<todayStr()){ V.date=addDays(V.date,1); render(); } break;
@@ -967,7 +999,7 @@ document.addEventListener('click',e=>{
     case 'weighTime': S.settings.weighTime=a.dataset.v; saveSettings(); render(); break;
     case 'toggleSkip': { const L=S.log[V.date]=S.log[V.date]||{entries:[]}; L.skip=a.checked; push('log/'+V.date); render(); break; }
     case 'exportCsv': { const blob=new Blob([toCSV()],{type:'text/csv'}); const u=URL.createObjectURL(blob); const l=document.createElement('a'); l.href=u; l.download='balance-data-'+todayStr()+'.csv'; l.click(); setTimeout(()=>URL.revokeObjectURL(u),2000); break; }
-    case 'export': { const blob=new Blob([JSON.stringify({settings:{...S.settings,sync:undefined},log:S.log,weights:S.weights,health:S.health},null,1)],{type:'application/json'}); const u=URL.createObjectURL(blob); const l=document.createElement('a'); l.href=u; l.download='balance-'+todayStr()+'.json'; l.click(); setTimeout(()=>URL.revokeObjectURL(u),2000); break; }
+    case 'export': { const blob=new Blob([JSON.stringify({settings:{...S.settings,sync:undefined},log:S.log,weights:S.weights,wk:S.wk,health:S.health},null,1)],{type:'application/json'}); const u=URL.createObjectURL(blob); const l=document.createElement('a'); l.href=u; l.download='balance-'+todayStr()+'.json'; l.click(); setTimeout(()=>URL.revokeObjectURL(u),2000); break; }
     case 'import': document.getElementById('file').click(); break;
     case 'demo': demo(); break;
     case 'clear': if(confirm('Erase all data stored on this device? (Cloud data, if synced, stays.)')){ localStorage.removeItem(LS); S=load(); render(); } break;

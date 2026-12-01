@@ -226,7 +226,7 @@ const DEF = {
 };
 
 let S = load();
-const V = { tab: 'today', date: ymd(new Date()), range: 14, wkType: 'Running', open: {}, edit: null, finishing: false, liftMetric: 'top' };
+const V = { tab: 'today', date: ymd(new Date()), range: 14, wkType: 'Running', open: {bk:true}, edit: null, finishing: false, liftMetric: 'top' };
 const WKT=[['Running','Run','Running'],['Walking','Walk','Walking'],['Cycling','Cycle','Cycling'],['HIIT','HIIT','HIIT'],['Strength','Strength','Strength Training'],['Other','Other','Other workout']];
 const dirty = new Set();
 let syncState = { ok: null, msg: 'Local only', at: null };

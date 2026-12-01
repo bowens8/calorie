@@ -401,7 +401,7 @@ function parseRaw(s){
 }
 function normHealth(h){
   if(!h||typeof h!=='object') return null;
-  const o={active:num(h.active),resting:num(h.resting),steps:num(h.steps),hrSamples:num(h.hr_samples!=null?h.hr_samples:h.hrSamples),updated:h.updated||null,source:h.source||'shortcut',workouts:[]};
+  const o={active:num(h.active),resting:num(h.resting),steps:num(h.steps),hrSamples:num(h.hr_samples!=null?h.hr_samples:h.hrSamples),updated:h._ut||h.updated||null,source:h.source||'shortcut',workouts:[]};
   let w=h.workouts; if(w&&!Array.isArray(w)) w=Object.values(w);
   if(Array.isArray(w)) o.workouts=w.filter(Boolean).map(x=>({type:String(x.type||'Workout'),kcal:num(x.kcal),min:num(x.min),mi:num(x.mi),hr:num(x.hr)}));
   if(!o.workouts.length && h.workouts_raw) o.workouts=parseRaw(h.workouts_raw);
@@ -428,7 +428,7 @@ function fromDoc(d){
 async function listCol(c){
   const out={}; let tok='';
   do{ const r=await fsReq('GET',c+'?pageSize=300'+(tok?'&pageToken='+encodeURIComponent(tok):''));
-    (r.documents||[]).forEach(d=>{ out[d.name.split('/').pop()]=fromDoc(d); }); tok=r.nextPageToken||''; }while(tok);
+    (r.documents||[]).forEach(d=>{ const o=fromDoc(d); if(c==='health'&&o&&typeof o==='object'&&d.updateTime) o._ut=d.updateTime; out[d.name.split('/').pop()]=o; }); tok=r.nextPageToken||''; }while(tok);
   return out;
 }
 function getPath(p){

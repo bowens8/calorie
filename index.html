@@ -78,6 +78,12 @@ textarea{resize:vertical;min-height:70px;font-size:13.5px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .qa{background:var(--card2);border:1px solid var(--line);color:var(--tx2);border-radius:99px;padding:6px 11px;font-size:12.5px;cursor:pointer}
 .qa b{color:var(--tx);font-weight:600}
+.fh{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;color:inherit;font:inherit;padding:0;cursor:pointer;text-align:left}
+.fh .ft{flex:1;font-size:13px;color:var(--tx2);font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.fh .r{font-weight:500;color:var(--tx3);font-size:12px;font-variant-numeric:tabular-nums}
+.fh .chev{color:var(--tx3);font-size:20px;line-height:1;transition:transform .15s}
+.fh .chev.o{transform:rotate(90deg)}
+.fb{margin-top:12px}
 .qa.on{background:var(--blue);border-color:var(--blue);color:#06101d;font-weight:600}
 .entries .e{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .entries .e:first-child{border-top:0}
@@ -183,7 +189,7 @@ const DEF = {
 };
 
 let S = load();
-const V = { tab: 'today', date: ymd(new Date()), range: 14, wkType: 'Running' };
+const V = { tab: 'today', date: ymd(new Date()), range: 14, wkType: 'Running', open: {} };
 const WKT=[['Running','Run','Running'],['Walking','Walk','Walking'],['Cycling','Cycle','Cycling'],['HIIT','HIIT','HIIT'],['Strength','Strength','Strength Training'],['Other','Other','Other workout']];
 const dirty = new Set();
 let syncState = { ok: null, msg: 'Local only', at: null };
@@ -572,63 +578,55 @@ function viewToday(){
     </form>
     ${recents.length?`<div class="chips">${recents.map(r=>`<button class="qa" data-act="quick" data-n="${esc(r.name)}" data-k="${r.kcal}"><b>${esc(r.name||'Quick')}</b> ${r.kcal}</button>`).join('')}</div>`:''}
     ${d.entries.length?`<div class="entries" style="margin-top:8px">${[...d.entries].reverse().map(e=>`<div class="e"><span class="t">${e.t?new Date(e.t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):''}</span><span class="nm">${esc(e.name||'Food')}</span><b class="num">${fmt(e.kcal)}</b><button class="x" data-act="delFood" data-id="${e.id}" aria-label="Delete">×</button></div>`).join('')}</div>`:'<div class="empty" style="margin-top:8px">Nothing logged yet.</div>'}
-    ${date<todayStr()?`<label class="skip"><input type="checkbox" data-act="toggleSkip" ${(S.log[date]&&S.log[date].skip)?'checked':''}> Exclude this day from the personal model (e.g. ate out and couldn't log)</label>`:''}
+    ${date<todayStr()?`<label class="skip"><input type="checkbox" data-act="toggleSkip" ${(S.log[date]&&S.log[date].skip)?'checked':''}> Exclude this day from the personal model</label>`:''}
   </div>
 
-  <div class="card">
-    <h3>Burn breakdown <span class="r">${d.personal?'<span class="chip good">● Personal model</span>':'Watch → adjusted'}</span></h3>
+  ${fold('bk','Burn breakdown',(d.personal?'<span class="chip good">● Personal</span> ':'')+fmt(d.burnSoFar)+' kcal',`
     <table class="bk">
       ${bkRow('var(--violet)','Resting',d.restWatch,d.rest,d.ready?`${d.formula}${d.isToday?' · '+Math.round(d.frac*100)+'% of day':''}`:'needs profile')}
       ${bkRow('var(--orange)','Active',d.activeWatch,d.activeAdj,d.hasHealth?'type-weighted':'no data')}
       ${bkRow('var(--yellow)','Food digestion',null,d.tef,Math.round(set.tef*100)+'% of intake')}
       <tr class="tot"><td>Total burned</td><td class="n w">${d.hasHealth?fmt(d.watchTotal):'—'}</td><td class="n a">${fmt(d.burnSoFar)}</td><td class="dl">${d.hasHealth&&d.watchTotal?chipDelta(d.burnSoFar/d.watchTotal-1):''}</td></tr>
     </table>
-    <div class="note">Gray is what the Watch reports. White is the model's estimate. Watch resting energy is a profile-based guess, not a measurement. <b>See the Method tab.</b></div>
-  </div>
+    <div class="note">Gray is the Watch, white is the model. ${d.nonWk>0?'Everyday movement = Active total − workouts in it ('+fmt(d.nonWk)+' kcal). ':''}See the Method tab.</div>`)}
 
   <div class="card">
-    <h3>Workouts <span class="r">${d.wk.length?fmt(d.wkWatch)+' kcal in Watch total'+(d.wkTop?' · +'+fmt(d.wkTop)+' on top':''):''}</span></h3>
-    ${d.wk.length?d.wk.map(w=>`<div class="wk"><div class="tt"><i style="background:${CLS[w.cls].c}"></i>${esc(w.type)}${w.x?' <span class="chip">on top</span>':''}</div><div class="kc"><b>${fmt(w.adj)}</b> <small>/ ${fmt(w.kcal)}</small>${w.m?` <button class="x" data-act="wkDel" data-i="${w.mi}" title="Remove">✕</button>`:''}</div><div class="m">${w.min?fmt(w.min)+' min · ':''}${wkExtra(w)}${CLS[w.cls].n} × ${w.f.toFixed(2)}</div><div></div><div class="bar"><b style="width:${(w.kcal/wkMax*100).toFixed(0)}%;background:${CLS[w.cls].c}"></b></div></div>`).join(''):`<div class="empty">No workouts recorded for this day.</div>`}
-    ${d.wkOver?`<div class="banner" style="margin-top:10px"><span>⚠</span><div>These workouts add up to ${fmt(d.incSum)} kcal, but the Watch's Active total is only ${fmt(d.activeWatch)}. Workouts are part of that total, so they were scaled down to fit. Use <b>Active</b> calories from the workout summary, not Total. If the Watch didn't record a workout, remove it and add it again with "on top" ticked.</div></div>`:''}
-    ${d.nonWk>0?`<div class="note">Everyday movement = Active total − workouts in it: ${fmt(d.nonWk)} kcal, counted at ×${(activeParams().f.baseActive).toFixed(2)}.</div>`:''}
-    <form data-form="wk" style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px">
+    <h3>Workouts <span class="r">${d.wk.length?fmt(d.wkWatch)+' in Watch total'+(d.wkTop?' · +'+fmt(d.wkTop)+' on top':''):''}</span></h3>
+    ${d.wk.length?d.wk.map(w=>`<div class="wk"><div class="tt"><i style="background:${CLS[w.cls].c}"></i>${esc(w.type)}${w.x?' <span class="chip">on top</span>':''}</div><div class="kc"><b>${fmt(w.adj)}</b> <small>/ ${fmt(w.kcal)}</small>${w.m?` <button class="x" data-act="wkDel" data-i="${w.mi}" title="Remove">✕</button>`:''}</div><div class="m">${w.min?fmt(w.min)+' min · ':''}${wkExtra(w)}${CLS[w.cls].n} × ${w.f.toFixed(2)}</div></div>`).join(''):`<div class="empty">No workouts yet.</div>`}
+    ${d.wkOver?`<div class="banner" style="margin-top:10px"><span>⚠</span><div>These workouts add up to ${fmt(d.incSum)} kcal but the Watch's Active total is ${fmt(d.activeWatch)}, so they were scaled down. Use <b>Active</b> calories, not Total.</div></div>`:''}
+    ${V.open.addwk?`<form data-form="wk" style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px">
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${WKT.map(([n,l])=>`<button type="button" class="qa ${V.wkType===n?'on':''}" data-act="wkType" data-v="${n}">${l}</button>`).join('')}</div>
       <div class="grid3" style="grid-template-columns:repeat(4,1fr)">
         <div class="fld"><label class="f">Active kcal</label><input name="kcal" inputmode="decimal" placeholder="412"></div>
-        <div class="fld"><label class="f">Minutes</label><input name="min" inputmode="decimal" placeholder="42"></div>
+        <div class="fld"><label class="f">Min</label><input name="min" inputmode="decimal" placeholder="42"></div>
         <div class="fld"><label class="f">Miles</label><input name="mi" inputmode="decimal" placeholder="opt."></div>
-        <div class="fld"><label class="f">Avg bpm</label><input name="hr" inputmode="decimal" placeholder="opt."></div>
+        <div class="fld"><label class="f">Bpm</label><input name="hr" inputmode="decimal" placeholder="opt."></div>
       </div>
-      <label class="skip" style="margin:0 0 10px"><input type="checkbox" name="x"> Watch didn't record this one, so add it on top of the Active total</label>
-      <button class="btn pri" type="submit">Add workout</button>
-      <div class="hint" style="margin-top:6px">Copy <b>Active</b> calories (not Total) from the workout summary. The Active total already includes workouts the Watch recorded, so nothing is double counted.</div>
-    </form>
+      <label class="skip" style="margin:0 0 10px"><input type="checkbox" name="x"> Watch didn't record it (add on top of Active)</label>
+      <div style="display:flex;gap:8px"><button class="btn pri" type="submit">Add workout</button><button class="btn" type="button" data-act="fold" data-v="addwk">Cancel</button></div>
+    </form>`:`<button class="btn" style="margin-top:10px;width:100%" data-act="fold" data-v="addwk">+ Add workout</button>`}
   </div>
 
   <div class="card">
-    <h3>Weight</h3>
+    <h3>Weigh-in <span class="r">${isToday?'':(dayQuality(date).ok?'✓ counts toward model':'not used: '+esc(dayQuality(date).why))}</span></h3>
     <form class="row" data-form="weight">
       <input name="lb" inputmode="decimal" placeholder="lb" value="${S.weights[date]?kgToLb(S.weights[date]).toFixed(1):''}" style="flex:1">
-      <button class="btn" type="submit">Save weigh-in</button>
+      <button class="btn" type="submit">Save</button>
     </form>
-    <div class="note">Weigh-ins feed your resting estimate and the calibration check. Same time of day gives the cleanest trend.</div>
-  </div>
-
-  <div class="card">
-    <h3>Watch data ${S.health[date]&&S.health[date].source==='manual'?'<span class="r">manual</span>':''}</h3>
-    <div class="note" style="margin:0 0 10px">${isToday?'Day in progress. Sync before bed so today counts toward your personal model.':(dayQuality(date).ok?'✓ This day counts toward your personal model.':'Not used by the personal model: '+esc(dayQuality(date).why)+'.')}</div>
-    ${syncOn()?`<div style="margin-bottom:10px"><button class="btn sm" data-act="syncnow">⟳ Sync Health (opens Shortcut)</button> <button class="btn sm" data-act="pullnow">Refresh</button></div>`:''}
-    <details><summary>Enter manually</summary>
-      <form data-form="health" style="margin-top:10px">
-        <div class="grid3">
-          <div class="fld"><label class="f">Active kcal</label><input name="active" inputmode="decimal" value="${S.health[date]?Math.round(S.health[date].active):''}"></div>
-          <div class="fld"><label class="f">Resting kcal</label><input name="resting" inputmode="decimal" value="${S.health[date]?Math.round(S.health[date].resting):''}"></div>
-          <div class="fld"><label class="f">Steps</label><input name="steps" inputmode="decimal" value="${S.health[date]&&S.health[date].steps?Math.round(S.health[date].steps):''}"></div>
-        </div>
-        <button class="btn" type="submit">Save</button>
-      </form>
-    </details>
+    ${syncOn()?`<div style="display:flex;gap:8px;margin-top:10px"><button class="btn sm" data-act="syncnow">⟳ Sync Health</button><button class="btn sm" data-act="pullnow">Refresh</button><button class="btn sm" data-act="fold" data-v="manual">${V.open.manual?'Hide manual':'Manual entry'}</button></div>`:`<div style="margin-top:10px"><button class="btn sm" data-act="fold" data-v="manual">${V.open.manual?'Hide manual':'Manual Watch entry'}</button></div>`}
+    ${V.open.manual?`<form data-form="health" style="margin-top:10px">
+      <div class="grid3">
+        <div class="fld"><label class="f">Active kcal</label><input name="active" inputmode="decimal" value="${S.health[date]?Math.round(S.health[date].active):''}"></div>
+        <div class="fld"><label class="f">Resting kcal</label><input name="resting" inputmode="decimal" value="${S.health[date]?Math.round(S.health[date].resting):''}"></div>
+        <div class="fld"><label class="f">Steps</label><input name="steps" inputmode="decimal" value="${S.health[date]&&S.health[date].steps?Math.round(S.health[date].steps):''}"></div>
+      </div>
+      <button class="btn" type="submit">Save Watch data</button>
+    </form>`:''}
   </div>`;
+}
+function fold(key,title,right,body){
+  const o=!!V.open[key];
+  return `<div class="card"><button class="fh" data-act="fold" data-v="${key}"><span class="ft">${title}</span><span class="r">${right}</span><span class="chev ${o?'o':''}">›</span></button>${o?`<div class="fb">${body}</div>`:''}</div>`;
 }
 function wkExtra(w){
   const bits=[];
@@ -980,6 +978,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('click',e=>{
   const a=e.target.closest('[data-act]'); if(!a) return; const act=a.dataset.act;
   switch(act){
+    case 'fold': V.open[a.dataset.v]=!V.open[a.dataset.v]; render(); break;
     case 'wkType': V.wkType=a.dataset.v; document.querySelectorAll('[data-act=wkType]').forEach(b=>b.classList.toggle('on',b===a)); break;
     case 'wkDel': { const L=S.wk[V.date]||[]; L.splice(+a.dataset.i,1); push('wk/'+V.date); render(); break; }
     case 'tab': V.tab=a.dataset.v; window.scrollTo(0,0); render(); break;

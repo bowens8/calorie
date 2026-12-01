@@ -1,0 +1,1000 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c0d0f">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Balance">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230c0d0f'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23338ced' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='4' fill='none' stroke='%23e76624' stroke-width='3'/%3E%3C/svg%3E">
+<title>Balance</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0c0d0f; --card:#15171a; --card2:#1b1e22; --line:rgba(255,255,255,.07); --line2:rgba(255,255,255,.12);
+  --tx:#f1f2f4; --tx2:#9aa1ab; --tx3:#666d77;
+  /* categorical (dark steps) */
+  --blue:#338ced; --orange:#e76624; --aqua:#00a888; --yellow:#d28e05; --magenta:#e24d8b; --green:#0aac23; --violet:#9887ef; --red:#eb6263;
+  --r:20px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+body{padding:env(safe-area-inset-top) 0 calc(86px + env(safe-area-inset-bottom))}
+#app{max-width:560px;margin:0 auto;padding:14px 14px 0}
+.num{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+h1,h2,h3{margin:0;font-weight:650;letter-spacing:-.01em}
+.top{display:flex;align-items:center;justify-content:space-between;padding:6px 4px 14px}
+.top .date{font-size:22px;font-weight:700;letter-spacing:-.02em}
+.top .sub{font-size:12.5px;color:var(--tx2);margin-top:1px;display:flex;align-items:center;gap:6px}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block;background:var(--tx3)}
+.dot.ok{background:var(--green)} .dot.err{background:var(--red)} .dot.warn{background:var(--yellow)}
+.nav{display:flex;gap:6px}
+.ib{width:36px;height:36px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-size:16px;display:grid;place-items:center;cursor:pointer}
+.ib:active{background:var(--card2)}
+.card{background:linear-gradient(180deg,var(--card),#121417);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px}
+.card h3{font-size:13px;color:var(--tx2);font-weight:600;letter-spacing:.04em;text-transform:uppercase;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+.card h3 .r{font-weight:500;text-transform:none;letter-spacing:0;color:var(--tx3);font-size:12px}
+.hero{display:grid;grid-template-columns:172px 1fr;gap:14px;align-items:center}
+.ringbox{position:relative;width:172px;height:172px}
+.ringbox svg{width:100%;height:100%}
+.ringc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}
+.ringc .big{font-size:30px;font-weight:700;line-height:1}
+.ringc .lbl{font-size:9.5px;color:var(--tx2);margin-top:4px;text-transform:uppercase;letter-spacing:.06em}
+.legend{display:grid;gap:10px;min-width:0}
+.lg{display:flex;align-items:center;gap:10px}
+.lg .sw{width:10px;height:10px;border-radius:3px;flex:none}
+.lg .k{font-size:12px;color:var(--tx2);text-transform:uppercase;letter-spacing:.06em}
+.lg .v{font-size:18px;font-weight:650;white-space:nowrap}
+.lg .v small{font-size:12px;color:var(--tx3);font-weight:500;margin-left:4px;letter-spacing:0}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 12px 11px}
+.tile .k{font-size:11px;color:var(--tx2);text-transform:uppercase;letter-spacing:.07em}
+.tile .v{font-size:24px;font-weight:700;margin-top:4px;line-height:1.1}
+.tile .s{font-size:11.5px;color:var(--tx3);margin-top:3px}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;padding:3px 8px;border-radius:99px;background:var(--card2);color:var(--tx2)}
+.chip.good{color:#6fd7a3;background:rgba(10,172,35,.14)} .chip.bad{color:#f19292;background:rgba(235,98,99,.14)} .chip.warn{color:#f0c36a;background:rgba(210,142,5,.15)}
+table{width:100%;border-collapse:collapse}
+.bk td{padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.bk tr:first-child td{border-top:0}
+.bk td.n{text-align:right;font-variant-numeric:tabular-nums}
+.bk .w{color:var(--tx3);font-size:13px}
+.bk .a{font-weight:650}
+.bk .nm{display:flex;align-items:center;gap:9px}
+.bk .nm i{width:9px;height:9px;border-radius:3px;display:inline-block}
+.bk .dl{font-size:12px;color:var(--tx3);padding-left:8px;text-align:right;white-space:nowrap}
+.tot td{font-weight:700;font-size:15px}
+form.row{display:flex;gap:8px}
+input,select,textarea{font:inherit;color:var(--tx);background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:11px 12px;width:100%;outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--blue)}
+input[type=range]{padding:0;height:28px;accent-color:var(--blue);background:transparent;border:0}
+textarea{resize:vertical;min-height:70px;font-size:13.5px}
+.btn{border:1px solid var(--line2);background:var(--card2);color:var(--tx);border-radius:12px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:active{filter:brightness(1.2)}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#06101d}
+.btn.sm{padding:6px 10px;font-size:13px;border-radius:10px}
+.btn.danger{color:#f19292}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.qa{background:var(--card2);border:1px solid var(--line);color:var(--tx2);border-radius:99px;padding:6px 11px;font-size:12.5px;cursor:pointer}
+.qa b{color:var(--tx);font-weight:600}
+.entries .e{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.entries .e:first-child{border-top:0}
+.entries .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.entries .t{color:var(--tx3);font-size:12px;width:52px}
+.x{background:none;border:0;color:var(--tx3);font-size:18px;cursor:pointer;padding:2px 6px}
+.wk{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 0;border-top:1px solid var(--line)}
+.wk:first-of-type{border-top:0}
+.wk .tt{font-weight:600;display:flex;align-items:center;gap:8px}
+.wk .tt i{width:9px;height:9px;border-radius:50%}
+.wk .m{color:var(--tx3);font-size:12.5px}
+.wk .kc{text-align:right;font-variant-numeric:tabular-nums}
+.wk .kc small{color:var(--tx3);font-size:12px}
+.bar{grid-column:1/-1;height:4px;border-radius:4px;background:rgba(255,255,255,.06);margin-top:6px;overflow:hidden}
+.bar b{display:block;height:100%;border-radius:4px}
+.empty{color:var(--tx3);font-size:13.5px;padding:6px 0}
+.note{font-size:12.5px;color:var(--tx3);margin-top:10px;line-height:1.5}
+.note b{color:var(--tx2);font-weight:600}
+.seg{display:inline-flex;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
+.seg button{border:0;background:none;color:var(--tx2);font:inherit;font-size:13px;font-weight:600;padding:6px 12px;border-radius:9px;cursor:pointer}
+.seg button.on{background:#2a2e35;color:var(--tx)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+label.f{display:block;font-size:12px;color:var(--tx2);margin-bottom:5px}
+.fld{margin-bottom:12px}
+.fld .hint{font-size:11.5px;color:var(--tx3);margin-top:4px}
+.sl{display:flex;align-items:center;gap:10px}
+.sl output{min-width:48px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;padding:8px 14px calc(8px + env(safe-area-inset-bottom));background:rgba(12,13,15,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line)}
+.tabs .in{display:flex;width:100%;max-width:560px;gap:4px}
+.tabs button{flex:1;border:0;background:none;color:var(--tx3);font:inherit;font-size:11px;font-weight:600;padding:6px 0 4px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;border-radius:12px;letter-spacing:.02em}
+.tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs button.on{color:var(--tx)}
+.tabs button.on svg{stroke:var(--blue)}
+.chart{position:relative}
+.chart svg{width:100%;height:auto;display:block;overflow:visible}
+.chart text{fill:var(--tx3);font-size:10.5px;font-family:inherit}
+.chart .ax{stroke:rgba(255,255,255,.07);stroke-width:1}
+.chart .zero{stroke:rgba(255,255,255,.22);stroke-width:1}
+.tip{position:absolute;pointer-events:none;background:#23272d;border:1px solid var(--line2);border-radius:12px;padding:8px 10px;font-size:12.5px;white-space:nowrap;z-index:5;opacity:0;transition:opacity .08s;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.tip b{display:block;margin-bottom:3px}
+.tip div{display:flex;align-items:center;gap:6px;color:var(--tx2)}
+.tip i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.lgnd{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--tx2);margin-bottom:8px}
+.lgnd span{display:inline-flex;align-items:center;gap:6px}
+.lgnd i{width:10px;height:10px;border-radius:3px;display:inline-block}
+details summary{cursor:pointer;color:var(--tx2);font-size:13px;margin-top:10px}
+details table{margin-top:8px;font-size:12.5px;font-variant-numeric:tabular-nums}
+details th,details td{padding:5px 4px;text-align:right;border-top:1px solid var(--line)}
+details th:first-child,details td:first-child{text-align:left}
+details th{color:var(--tx3);font-weight:600}
+.meth h4{margin:16px 0 4px;font-size:15px}
+.meth p,.meth li{color:var(--tx2);font-size:13.5px;line-height:1.55;margin:4px 0}
+.meth ul{padding-left:18px;margin:4px 0}
+.meth a{color:var(--blue);text-decoration:none;word-break:break-all}
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#262a31;border:1px solid var(--line2);padding:10px 16px;border-radius:14px;font-size:13.5px;opacity:0;transition:.2s;z-index:30;max-width:90%}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.ev{font-size:12.5px;margin:8px 0}
+.ev th,.ev td{padding:7px 6px;text-align:left;vertical-align:top;border-top:1px solid var(--line)}
+.ev th{color:var(--tx3);font-weight:600;border-top:0;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em}
+.ev td:last-child{text-align:right;white-space:nowrap;font-weight:650;color:var(--tx)}
+.ev td{color:var(--tx2)}
+.skip{display:flex;gap:10px;align-items:flex-start;font-size:12.5px;color:var(--tx3);margin-top:12px;line-height:1.4}
+.skip input{width:auto;margin-top:2px}
+code{background:var(--card2);padding:2px 6px;border-radius:6px;font-size:12px;color:var(--tx2);word-break:break-all}
+.kv{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px}
+.kv:first-of-type{border-top:0}
+.kv span:first-child{color:var(--tx2)} .kv b{font-variant-numeric:tabular-nums}
+.banner{display:flex;gap:10px;align-items:flex-start;background:rgba(51,140,237,.1);border:1px solid rgba(51,140,237,.28);border-radius:16px;padding:12px 14px;margin-bottom:12px;font-size:13.5px;color:#b9d6f7}
+.banner a,.banner button{color:var(--blue);background:none;border:0;font:inherit;font-weight:600;cursor:pointer;padding:0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav class="tabs"><div class="in" id="tabs"></div></nav>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* ========================================================================
+   Balance — calorie energy-balance tracker
+   Eaten (you log) vs burned (Apple Watch via Shortcut -> Firebase), with a
+   research-based correction model for resting and active energy.
+   ======================================================================== */
+const LS = 'balance.v1';
+const KCAL_PER_KG = 7700;
+const LB = 2.2046226, CM_PER_IN = 2.54;
+
+const DEF = {
+  profile: { sex: 'm', birthYear: 2006, heightIn: null, weightLb: null, bodyFatPct: null, useBF: false },
+  goal: { deficit: 500, activeGoal: 600 },
+  // Correction factors (x1.00 = trust the Watch). Derived from lab studies in young adults —
+  // only activities where studies agree on the direction of error are corrected. See Method tab.
+  factors: { run: 0.80, walk: 0.90, cycle: 1.00, hiit: 1.00, strength: 1.00, other: 1.00, baseActive: 1.00 },
+  errBand: { run: 0.25, walk: 0.25, cycle: 0.20, hiit: 0.35, strength: 0.35, other: 0.25, baseActive: 0.25 },
+  modelVersion: 2,
+  tef: 0.10,           // thermic effect of food, fraction of intake
+  intakePad: 0,        // add-back for habitual under-reporting, fraction
+  errRest: 0.10,       // uncertainty band on the resting estimate
+  personalMode: 'auto',   // 'auto' = learn from your data, 'off' = literature factors only
+  weighTime: 'am',        // 'am' = weigh-ins taken before the day's food; 'pm' = after
+  sync: { url: '', secret: '' }
+};
+
+let S = load();
+const V = { tab: 'today', date: ymd(new Date()), range: 14 };
+const dirty = new Set();
+let syncState = { ok: null, msg: 'Local only', at: null };
+
+/* ---------- utils ---------- */
+function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function parseYmd(s){ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); }
+function addDays(s,n){ const d=parseYmd(s); d.setDate(d.getDate()+n); return ymd(d); }
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const sum=a=>a.reduce((p,c)=>p+c,0);
+const mean=a=>a.length?sum(a)/a.length:NaN;
+const fmt=n=>Number.isFinite(n)?Math.round(n).toLocaleString('en-US'):'—';
+const sgn=n=>!Number.isFinite(n)?'—':(n>0?'+':n<0?'−':'')+Math.abs(Math.round(n)).toLocaleString('en-US');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=x=>{const v=parseFloat(String(x==null?'':x).replace(/,/g,''));return Number.isFinite(v)?v:0;};
+const todayStr=()=>ymd(new Date());
+const kgToLb=k=>k*LB, lbToKg=l=>l/LB;
+function migrate(st){ st=st||{}; if((st.modelVersion||1)<2){ st={...st}; delete st.factors; delete st.errActive; delete st.errBand; } return st; }
+function deepMerge(a,b){ const o=Array.isArray(a)?[...a]:{...a}; for(const k in b){ if(b[k]==null) continue; o[k]=(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a&&typeof a[k]==='object')?deepMerge(a[k],b[k]):b[k]; } return o; }
+
+function load(){
+  const base={settings:JSON.parse(JSON.stringify(DEF)),log:{},health:{},weights:{}};
+  try{ const j=JSON.parse(localStorage.getItem(LS)||'null'); if(j){ base.settings=deepMerge(DEF,migrate(j.settings)); base.log=j.log||{}; base.health=j.health||{}; base.weights=j.weights||{}; } }catch(e){}
+  return base;
+}
+function persist(){ try{ localStorage.setItem(LS,JSON.stringify(S)); }catch(e){} }
+
+/* ---------- energy model ---------- */
+function weightKgFor(date){
+  const ds=Object.keys(S.weights).filter(d=>d<=date).sort();
+  if(ds.length) return S.weights[ds[ds.length-1]];
+  const w=S.settings.profile.weightLb; return w?lbToKg(w):null;
+}
+function ageOn(date){ const b=S.settings.profile.birthYear; return b?(+date.slice(0,4))-b:null; }
+function profileReady(date){ const p=S.settings.profile; return !!(weightKgFor(date) && p.heightIn && p.birthYear); }
+function rmrMifflin(kg,cm,age,sex){ return 10*kg+6.25*cm-5*age+(sex==='m'?5:-161); }
+function rmrHB(kg,cm,age,sex){ return sex==='m'?88.362+13.397*kg+4.799*cm-5.677*age:447.593+9.247*kg+3.098*cm-4.330*age; }
+function rmrKatch(lbm){ return 370+21.6*lbm; }
+function rmrFor(date){
+  if(!profileReady(date)) return {v:NaN,formula:'—'};
+  const p=S.settings.profile, kg=weightKgFor(date), cm=p.heightIn*CM_PER_IN, age=ageOn(date);
+  if(p.useBF && p.bodyFatPct>0 && p.bodyFatPct<60) return {v:rmrKatch(kg*(1-p.bodyFatPct/100)),formula:'Katch-McArdle'};
+  return {v:rmrMifflin(kg,cm,age,p.sex),formula:'Mifflin-St Jeor'};
+}
+function classify(t){
+  t=(t||'').toLowerCase();
+  if(/hiit|interval|cross\s?fit|boot|mixed|cross training|kickbox|jump|plyo/.test(t)) return 'hiit';
+  if(/strength|weight|resist|lift|core|functional|pilates|barre|calisth/.test(t)) return 'strength';
+  if(/run|jog|treadmill/.test(t)) return 'run';
+  if(/walk|hik/.test(t)) return 'walk';
+  if(/cycl|bik|spin/.test(t)) return 'cycle';
+  return 'other';
+}
+const CLS = {run:{n:'Running',c:'var(--aqua)'},walk:{n:'Walking / hiking',c:'var(--green)'},cycle:{n:'Cycling',c:'var(--yellow)'},hiit:{n:'HIIT / mixed',c:'var(--magenta)'},strength:{n:'Strength',c:'var(--violet)'},other:{n:'Other',c:'var(--tx3)'}};
+
+let PERSONAL={on:false,fit:null};
+function activeParams(){
+  return PERSONAL.on?{rest:PERSONAL.restScale,f:PERSONAL.factors,personal:true}:{rest:1,f:S.settings.factors,personal:false};
+}
+function relBands(par){
+  const set=S.settings;
+  if(par.personal){ const o={rest:PERSONAL.sd.rest/par.rest}; ['run','walk','cycle','hiit','strength','other','baseActive'].forEach(k=>o[k]=PERSONAL.sd[k]/Math.max(.3,par.f[k])); return o; }
+  return {rest:set.errRest,...set.errBand};
+}
+function computeDay(date, opt={}){
+  const set=S.settings, par=activeParams(), f=par.f;
+  const h=S.health[date]||null;
+  const entries=(S.log[date]&&S.log[date].entries)||[];
+  const eatenRaw=sum(entries.map(e=>e.kcal));
+  const eaten=eatenRaw*(1+set.intakePad);
+  const ready=profileReady(date);
+  const rm=rmrFor(date);
+  const isToday=date===todayStr();
+  const now=opt.now?new Date(opt.now):new Date();
+  const frac=isToday?clamp((now-parseYmd(date))/86400000,0,1):(date>todayStr()?0:1);
+  const rmrBase=ready?rm.v:0, rmrFull=rmrBase*par.rest;
+  const rest=rmrFull*frac;
+  const wk=(h?h.workouts:[]).map(w=>{ const cls=classify(w.type); const fct=f[cls]; return {...w,cls,f:fct,adj:w.kcal*fct}; });
+  const wkWatch=sum(wk.map(w=>w.kcal));
+  const activeWatch=h?h.active:0;
+  const nonWk=Math.max(0,activeWatch-wkWatch);
+  const nonWkAdj=nonWk*f.baseActive;
+  const activeAdj=sum(wk.map(w=>w.adj))+nonWkAdj;
+  const tef=set.tef*eaten;
+  const k=opt.k!=null?opt.k:1;
+  const pre=rest+activeAdj+tef, preFull=rmrFull+activeAdj+tef;
+  const burnSoFar=pre*k, burnFull=preFull*k;
+  const rb=relBands(par);
+  const band=Math.sqrt(Math.pow(rb.rest*rest,2)+sum(wk.map(w=>Math.pow((rb[w.cls]||0.25)*w.adj,2)))+Math.pow(rb.baseActive*nonWkAdj,2))*k;
+  const allowance=burnFull-set.goal.deficit;
+  return { date,isToday,frac,ready,hasHealth:!!h,formula:rm.formula,personal:par.personal,
+    eatenRaw,eaten,entries,rmrBase,rmrFull,rest,restWatch:h?h.resting:0,
+    wk,wkWatch,nonWk,nonWkAdj,activeWatch,activeAdj,tef,k,
+    watchTotal:(h?h.resting+h.active:0),
+    burnSoFar,burnFull,net:eaten-burnSoFar,netFull:eaten-burnFull,
+    allowance,remaining:allowance-eaten,band };
+}
+
+/* ---------- data quality: which days may feed the personal model ---------- */
+function fmtClock(d){ return d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); }
+function dayQuality(date){
+  if(date>=todayStr()) return {ok:false,code:'open',why:'Day still in progress'};
+  const L=S.log[date]||{};
+  if(L.skip) return {ok:false,code:'skip',why:'Excluded by you'};
+  const c=computeDay(date);
+  if(!c.ready) return {ok:false,code:'profile',why:'Profile incomplete'};
+  if(!c.hasHealth) return {ok:false,code:'nowatch',why:'No Watch data'};
+  if(c.eatenRaw<800) return {ok:false,code:'food',why:c.eatenRaw?'Food log looks incomplete ('+fmt(c.eatenRaw)+' kcal)':'No food logged'};
+  const h=S.health[date];
+  if(h.source==='shortcut'&&h.updated){
+    const t=new Date(h.updated);
+    if(!isNaN(t)){ const same=ymd(t)===date, hr=t.getHours()+t.getMinutes()/60;
+      if(!same||hr<20.5) return {ok:false,code:'early',why:'Watch last synced '+(same?fmtClock(t):'on '+md(ymd(t)))+' — sync before bed'}; }
+  }
+  return {ok:true,code:'ok',why:'Usable'};
+}
+
+/* ---------- personal model ----------
+   Weight change ≈ (food − burn) / 7700 kcal per kg. For every weigh-in W_s inside a stretch of
+   usable days:   W_s − (cumFood − cumTEF)/7700  =  w0 − Σ θ_j · cumX_j / 7700  + noise
+   where X_j = resting formula, Watch kcal by activity class, and everyday movement, and θ_j are the
+   correction factors. Linear in θ, so we solve it as Bayesian ridge regression with the literature
+   factors as the prior: the data can only move a factor as far as it can justify. Each stretch of
+   consecutive usable days gets its own intercept (w0), so gaps never corrupt the maths.            */
+const PKEYS=['rest','run','walk','cycle','hiit','strength','other','baseActive'];
+const PLAB={rest:'Resting (formula)',run:'Running',walk:'Walking / hiking',cycle:'Cycling',hiit:'HIIT / mixed',strength:'Strength',other:'Other workouts',baseActive:'Everyday movement'};
+const LIT={rest:1,...DEF.factors};
+const PRIOR_SD={rest:DEF.errRest,...DEF.errBand};
+const GATE={days:14,weighins:7,span:12,sd:250};
+
+function matInv(M){
+  const n=M.length, A=M.map((r,i)=>[...r,...Array.from({length:n},(_,j)=>i===j?1:0)]);
+  for(let c=0;c<n;c++){
+    let p=c; for(let r=c+1;r<n;r++) if(Math.abs(A[r][c])>Math.abs(A[p][c])) p=r;
+    [A[c],A[p]]=[A[p],A[c]];
+    const d=A[c][c]; if(Math.abs(d)<1e-12) throw new Error('singular');
+    for(let j=0;j<2*n;j++) A[c][j]/=d;
+    for(let r=0;r<n;r++){ if(r===c) continue; const f=A[r][c]; if(!f) continue; for(let j=0;j<2*n;j++) A[r][j]-=f*A[c][j]; }
+  }
+  return A.map(r=>r.slice(n));
+}
+function dayComps(date){
+  const c=computeDay(date), x={rest:c.rmrBase,run:0,walk:0,cycle:0,hiit:0,strength:0,other:0,baseActive:c.nonWk};
+  c.wk.forEach(w=>{ x[w.cls]+=w.kcal; });
+  return {x,I:c.eaten,T:c.tef};
+}
+function fitPersonal(){
+  const out={ok:false,ready:false,nDays:0,nWeights:0,span:0,tdeeSd:NaN,why:''};
+  const all=[...Object.keys(S.log),...Object.keys(S.health),...Object.keys(S.weights)].sort();
+  if(!all.length){ out.why='No data yet.'; return out; }
+  const end=addDays(todayStr(),-1); let start=all[0]; const cap=addDays(end,-139); if(start<cap) start=cap;
+  const am=S.settings.weighTime!=='pm';
+  const wDates=Object.keys(S.weights).sort();
+  const segs=[]; let cur=null;
+  for(let d=start; d<=end; d=addDays(d,1)){ if(dayQuality(d).ok){ if(!cur){cur={a:d,days:[]};segs.push(cur);} cur.days.push(d); } else cur=null; }
+  const Arows=[], Y=[]; const avg=Object.fromEntries(PKEYS.map(k=>[k,0])); let avgT=0, nDays=0, nSeg=0; const used=[];
+  for(const seg of segs){
+    const cx=PKEYS.map(()=>0); let cI=0,cT=0; const at={}; const sx=Object.fromEntries(PKEYS.map(k=>[k,0])); let sT=0;
+    at[addDays(seg.a,-1)]={x:[...cx],I:0,T:0};
+    for(const d of seg.days){ const cp=dayComps(d); PKEYS.forEach((k,i)=>{ cx[i]+=cp.x[k]; sx[k]+=cp.x[k]; }); cI+=cp.I; cT+=cp.T; sT+=cp.T; at[d]={x:[...cx],I:cI,T:cT}; }
+    const rows=[];
+    for(const w of wDates){ const st=at[am?addDays(w,-1):w]; if(!st) continue; rows.push({w,y:S.weights[w]-(st.I-st.T)/KCAL_PER_KG,x:st.x.map(v=>v/KCAL_PER_KG)}); }
+    if(rows.length<2) continue;
+    nSeg++; nDays+=seg.days.length; PKEYS.forEach(k=>{ avg[k]+=sx[k]; }); avgT+=sT;
+    const my=mean(rows.map(r=>r.y)), mx=PKEYS.map((_,i)=>mean(rows.map(r=>r.x[i])));
+    rows.forEach(r=>{ Arows.push(r.x.map((v,i)=>-(v-mx[i]))); Y.push(r.y-my); used.push(r.w); });
+  }
+  out.nDays=nDays; out.nWeights=used.length;
+  if(used.length){ out.span=(parseYmd(used[used.length-1])-parseYmd(used[0]))/86400000; }
+  const nEff=Y.length-nSeg; out.nEff=nEff;
+  if(nEff<3||!nDays){ out.why=nDays?'Need more weigh-ins.':'No usable days with 2+ weigh-ins yet.'; return out; }
+  PKEYS.forEach(k=>{ avg[k]/=nDays; }); avgT/=nDays;
+  const m0=PKEYS.map(k=>LIT[k]), sd0=PKEYS.map(k=>PRIOR_SD[k]);
+  const solve=sigma=>{
+    const M=PKEYS.map((_,i)=>PKEYS.map((_,j)=>(i===j?1/(sd0[i]*sd0[i]):0)+sum(Arows.map(r=>r[i]*r[j]))/(sigma*sigma)));
+    const b=PKEYS.map((_,i)=>m0[i]/(sd0[i]*sd0[i])+sum(Arows.map((r,n)=>r[i]*Y[n]))/(sigma*sigma));
+    const V=matInv(M); return {V,th:V.map(row=>sum(row.map((v,j)=>v*b[j])))};
+  };
+  let sigma=0.6, sol=solve(sigma);
+  if(nEff>=8){
+    const rss=sum(Arows.map((r,n)=>Math.pow(Y[n]-sum(r.map((v,i)=>v*sol.th[i])),2)));
+    sigma=clamp(Math.sqrt(rss/(nEff-1)),0.3,1.2); sol=solve(sigma);
+  }
+  const a=PKEYS.map(k=>avg[k]);
+  const tdeePrior=sum(PKEYS.map((k,i)=>m0[i]*a[i]))+avgT, tdeePost=sum(PKEYS.map((k,i)=>sol.th[i]*a[i]))+avgT;
+  const tdeeSd=Math.sqrt(sum(a.map((ai,i)=>sum(a.map((aj,j)=>ai*sol.V[i][j]*aj)))));
+  out.ok=true; out.sigma=sigma; out.tdeePrior=tdeePrior; out.tdeePost=tdeePost; out.tdeeSd=tdeeSd; out.avg=avg;
+  out.theta={}; PKEYS.forEach((k,i)=>{ const sd=Math.sqrt(sol.V[i][i]); out.theta[k]={key:k,label:PLAB[k],lit:m0[i],sd0:sd0[i],mean:sol.th[i],sd,learned:sd/sd0[i]<0.85}; });
+  out.ready=nDays>=GATE.days&&used.length>=GATE.weighins&&out.span>=GATE.span&&tdeeSd<=GATE.sd&&nEff>=6;
+  return out;
+}
+function refit(){
+  let fit; try{ fit=fitPersonal(); }catch(e){ fit={ok:false,ready:false,nDays:0,nWeights:0,span:0,why:'Fit error: '+e.message}; }
+  PERSONAL.fit=fit; PERSONAL.on=false;
+  if(fit.ok&&fit.ready&&S.settings.personalMode!=='off'){
+    const t=fit.theta, cl=(v,lo,hi)=>clamp(v,lo,hi);
+    PERSONAL.restScale=cl(t.rest.mean,.8,1.2);
+    PERSONAL.factors=Object.fromEntries(['run','walk','cycle','hiit','strength','other','baseActive'].map(k=>[k,cl(t[k].mean,.5,1.5)]));
+    PERSONAL.sd=Object.fromEntries(PKEYS.map(k=>[k,t[k].sd]));
+    PERSONAL.on=true;
+  }
+}
+
+/* ---------- health normalising ---------- */
+function parseRaw(s){
+  return String(s||'').split(/\n|;/).map(l=>l.trim()).filter(Boolean).map(l=>{
+    const [t,k,m,d,h]=l.split('|'); return {type:(t||'Workout').trim(),kcal:num(k),min:num(m),mi:num(d),hr:num(h)};
+  }).filter(w=>w.kcal>0||w.min>0);
+}
+function normHealth(h){
+  if(!h||typeof h!=='object') return null;
+  const o={active:num(h.active),resting:num(h.resting),steps:num(h.steps),hrSamples:num(h.hr_samples!=null?h.hr_samples:h.hrSamples),updated:h.updated||null,source:h.source||'shortcut',workouts:[]};
+  let w=h.workouts; if(w&&!Array.isArray(w)) w=Object.values(w);
+  if(Array.isArray(w)) o.workouts=w.filter(Boolean).map(x=>({type:String(x.type||'Workout'),kcal:num(x.kcal),min:num(x.min),mi:num(x.mi),hr:num(x.hr)}));
+  if(!o.workouts.length && h.workouts_raw) o.workouts=parseRaw(h.workouts_raw);
+  return o;
+}
+
+/* ---------- sync (Cloud Firestore REST) ----------
+   Layout:  ingest/<secret>/health/<date>   written by the Shortcut (plain string fields)
+            ingest/<secret>/log|weights/<date>, settings/main   written by this app (one "json" string field) */
+const syncOn=()=>!!(S.settings.sync.url&&S.settings.sync.secret);
+const fsRoot=()=>{ const p=S.settings.sync.url.trim(); return /^https?:\/\//.test(p)?p.replace(/\/+$/,''):'https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(p)+'/databases/(default)/documents'; };
+const base=()=>fsRoot()+'/ingest/'+encodeURIComponent(S.settings.sync.secret.trim());
+async function fsReq(method,rel,body){
+  const r=await fetch(base()+'/'+rel,{method,headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined});
+  if(!r.ok) throw new Error(r.status===401||r.status===403?'Permission denied — check rules + secret':r.status===404?'Project or database not found — check the project ID':'HTTP '+r.status);
+  return r.status===204?null:r.json();
+}
+const fv=v=>{ if(!v) return null; const k=Object.keys(v)[0]; return k==='nullValue'?null:v[k]; };
+function fromDoc(d){
+  const f=(d&&d.fields)||{};
+  if(f.json&&f.json.stringValue!=null){ try{ return JSON.parse(f.json.stringValue); }catch(e){ return null; } }
+  const o={}; for(const k in f) o[k]=fv(f[k]); return o;
+}
+async function listCol(c){
+  const out={}; let tok='';
+  do{ const r=await fsReq('GET',c+'?pageSize=300'+(tok?'&pageToken='+encodeURIComponent(tok):''));
+    (r.documents||[]).forEach(d=>{ out[d.name.split('/').pop()]=fromDoc(d); }); tok=r.nextPageToken||''; }while(tok);
+  return out;
+}
+function getPath(p){
+  const [a,b]=p.split('/');
+  if(a==='log') return S.log[b]||{entries:[]};
+  if(a==='weights') return S.weights[b]==null?null:S.weights[b];
+  if(a==='settings'){ const s=JSON.parse(JSON.stringify(S.settings)); delete s.sync; return s; }
+}
+function push(path){
+  persist();
+  if(!syncOn()) return;
+  dirty.add(path);
+  flush(path);
+}
+async function flush(path){
+  try{
+    const v=getPath(path), rel=path==='settings'?'settings/main':path;
+    if(v==null) await fsReq('DELETE',rel); else await fsReq('PATCH',rel,{fields:{json:{stringValue:JSON.stringify(v)}}});
+    dirty.delete(path); setSync(true,'Synced');
+  }catch(e){ setSync(false,e.message); }
+}
+function setSync(ok,msg){ syncState={ok,msg,at:ok?new Date():syncState.at}; paintSync(); }
+function paintSync(){
+  const el=document.getElementById('syncdot'), tx=document.getElementById('synctx');
+  if(!el) return;
+  el.className='dot '+(syncState.ok===true?'ok':syncState.ok===false?'err':'');
+  tx.textContent=syncState.msg;
+}
+async function pull(){
+  if(!syncOn()){ setSync(null,'Local only'); return; }
+  try{
+    for(const p of [...dirty]) await flush(p);
+    const [health,log,weights,sett]=await Promise.all(['health','log','weights','settings'].map(listCol));
+    const remote={health,log,weights,settings:sett.main||null};
+    for(const d in remote.health){ const n=normHealth(remote.health[d]); if(n) S.health[d]=n; }
+    if(remote.log) for(const d in remote.log){ if(!dirty.has('log/'+d)) S.log[d]={entries:Object.values((remote.log[d]||{}).entries||{}).filter(Boolean).map(e=>({id:e.id,t:e.t,name:e.name||'',kcal:num(e.kcal)})),skip:!!(remote.log[d]||{}).skip}; }
+    if(remote.weights) for(const d in remote.weights){ if(!dirty.has('weights/'+d)) S.weights[d]=num(remote.weights[d]); }
+    if(remote.settings && !dirty.has('settings')){ const sy=S.settings.sync; S.settings=deepMerge(DEF,{...migrate(remote.settings),sync:sy}); }
+    // first-time upload of local-only data
+    for(const d in S.log){ if(!(remote.log&&d in remote.log)&&S.log[d].entries.length) push('log/'+d); }
+    for(const d in S.weights){ if(!(remote.weights&&d in remote.weights)) push('weights/'+d); }
+    if(!remote.settings) push('settings');
+    persist();
+    const ups=Object.values(S.health).map(h=>h.updated).filter(Boolean).sort();
+    setSync(true,'Synced'+(ups.length?' · Watch data '+relTime(ups[ups.length-1]):''));
+    const ae=document.activeElement;
+    if(!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))) render(); // don't wipe a half-typed entry
+  }catch(e){ setSync(false,e.message==='Failed to fetch'?'Offline or bad project ID':e.message); }
+}
+function relTime(u){
+  const t=Date.parse(u); if(!Number.isFinite(t)) return String(u);
+  const m=Math.round((Date.now()-t)/60000);
+  return m<1?'just now':m<60?m+'m ago':m<1440?Math.round(m/60)+'h ago':Math.round(m/1440)+'d ago';
+}
+
+/* ---------- icons ---------- */
+const IC={
+  today:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/></svg>',
+  trends:'<svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 3 8-9"/><path d="M3 21h18"/></svg>',
+  profile:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>',
+  methods:'<svg viewBox="0 0 24 24"><path d="M4 5h11a3 3 0 013 3v11H7a3 3 0 01-3-3z"/><path d="M8 9h6M8 13h6"/></svg>'
+};
+const TABS=[['today','Today'],['trends','Trends'],['profile','Profile'],['methods','Method']];
+
+/* ---------- rendering ---------- */
+function render(){
+  refit();
+  const tabs=document.getElementById('tabs');
+  tabs.innerHTML=TABS.map(([k,l])=>`<button class="${V.tab===k?'on':''}" data-act="tab" data-v="${k}">${IC[k==='methods'?'methods':k]}<span>${l}</span></button>`).join('');
+  const app=document.getElementById('app'), y=window.scrollY;
+  app.innerHTML=({today:viewToday,trends:viewTrends,profile:viewProfile,methods:viewMethods})[V.tab]();
+  if(V.tab==='trends') wireCharts();
+  paintSync(); window.scrollTo(0,y);
+}
+
+function ring(cx,cy,r,w,pct,color){
+  const c=2*Math.PI*r, p=clamp(pct,0,1);
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="${w}"/>`+
+    (p>0.004?`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${(c*p).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>`:'');
+}
+
+function viewToday(){
+  const date=V.date, d=computeDay(date), set=S.settings;
+  const isToday=date===todayStr();
+  const dt=parseYmd(date);
+  const title=isToday?'Today':dt.toLocaleDateString('en-US',{weekday:'long'});
+  const subd=dt.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+  const goalDef=set.goal.deficit;
+  const deficitSoFar=-d.net;
+  const pctEat=d.allowance>0?d.eaten/d.allowance:0;
+  const pctAct=set.goal.activeGoal>0?d.activeAdj/set.goal.activeGoal:0;
+  const pctDef=goalDef>0?deficitSoFar/goalDef:0;
+  const over=d.remaining<0;
+  const netWord=d.net<0?'deficit':'surplus';
+
+  let banner='';
+  if(!d.ready) banner=`<div class="banner"><span>ⓘ</span><div>Add your height, birth year and weight in <button data-act="tab" data-v="profile">Profile</button> so resting burn can be modeled. Until then burn shows as active energy only.</div></div>`;
+  else if(!d.hasHealth) banner=`<div class="banner"><span>ⓘ</span><div>No Watch data for this day yet. ${syncOn()?'Tap <button data-act="syncnow">Sync Health</button> on your iPhone, or enter it manually below.':'Set up sync in <button data-act="tab" data-v="profile">Profile</button>, or enter it manually below.'}</div></div>`;
+
+  const recents=recentFoods();
+  const wkMax=Math.max(1,...d.wk.map(w=>w.kcal));
+
+  return `
+  <div class="top">
+    <div><div class="date">${title}</div><div class="sub"><span>${subd}</span> · <span class="dot" id="syncdot"></span><span id="synctx"></span></div></div>
+    <div class="nav">
+      <button class="ib" data-act="prevDay" aria-label="Previous day">‹</button>
+      ${isToday?'':'<button class="ib" data-act="goToday" aria-label="Today" style="font-size:12px;font-weight:700">Now</button>'}
+      <button class="ib" data-act="nextDay" aria-label="Next day" ${isToday?'disabled style="opacity:.35"':''}>›</button>
+    </div>
+  </div>
+  ${banner}
+  <div class="card"><div class="hero">
+    <div class="ringbox">
+      <svg viewBox="0 0 200 200">${ring(100,100,92,14,pctEat,'var(--blue)')}${ring(100,100,74,14,pctAct,'var(--orange)')}${ring(100,100,56,14,pctDef,'var(--aqua)')}</svg>
+      <div class="ringc"><div class="big num">${d.ready?fmt(Math.abs(d.remaining)):'—'}</div><div class="lbl">${d.ready?(over?'over target':'left to eat'):'set profile'}</div></div>
+    </div>
+    <div class="legend">
+      <div class="lg"><span class="sw" style="background:var(--blue)"></span><div><div class="k">Eaten</div><div class="v num">${fmt(d.eaten)}<small>/ ${d.ready?fmt(d.allowance):'—'}</small></div></div></div>
+      <div class="lg"><span class="sw" style="background:var(--orange)"></span><div><div class="k">Active burn</div><div class="v num">${fmt(d.activeAdj)}<small>/ ${fmt(set.goal.activeGoal)}</small></div></div></div>
+      <div class="lg"><span class="sw" style="background:var(--aqua)"></span><div><div class="k">${netWord} so far</div><div class="v num">${d.ready?fmt(Math.abs(d.net)):'—'}<small>/ ${fmt(goalDef)}</small></div></div></div>
+    </div>
+  </div></div>
+
+  <div class="tiles">
+    <div class="tile"><div class="k">Burned${isToday?' so far':''}</div><div class="v num">${fmt(d.burnSoFar)}</div><div class="s">± ${fmt(d.band)} est.</div></div>
+    <div class="tile"><div class="k">Net</div><div class="v num">${d.ready?sgn(d.net):'—'}</div><div class="s">${d.ready?netWord:''}</div></div>
+    <div class="tile"><div class="k">${isToday?'Day-end proj.':'Full day'}</div><div class="v num">${d.ready?sgn(d.netFull):'—'}</div><div class="s">${isToday?'if no more activity':'net'}</div></div>
+  </div>
+
+  <div class="card">
+    <h3>Add food <span class="r">${fmt(d.eatenRaw)} kcal logged</span></h3>
+    <form class="row" data-form="food">
+      <input name="name" placeholder="What (optional)" autocomplete="off" style="flex:1.3">
+      <input name="kcal" placeholder="kcal  e.g. 350+120" inputmode="decimal" autocomplete="off" style="flex:1" required>
+      <button class="btn pri" type="submit">Add</button>
+    </form>
+    ${recents.length?`<div class="chips">${recents.map(r=>`<button class="qa" data-act="quick" data-n="${esc(r.name)}" data-k="${r.kcal}"><b>${esc(r.name||'Quick')}</b> ${r.kcal}</button>`).join('')}</div>`:''}
+    ${d.entries.length?`<div class="entries" style="margin-top:8px">${[...d.entries].reverse().map(e=>`<div class="e"><span class="t">${e.t?new Date(e.t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):''}</span><span class="nm">${esc(e.name||'Food')}</span><b class="num">${fmt(e.kcal)}</b><button class="x" data-act="delFood" data-id="${e.id}" aria-label="Delete">×</button></div>`).join('')}</div>`:'<div class="empty" style="margin-top:8px">Nothing logged yet.</div>'}
+    ${date<todayStr()?`<label class="skip"><input type="checkbox" data-act="toggleSkip" ${(S.log[date]&&S.log[date].skip)?'checked':''}> Exclude this day from the personal model (e.g. ate out and couldn't log)</label>`:''}
+  </div>
+
+  <div class="card">
+    <h3>Burn breakdown <span class="r">${d.personal?'<span class="chip good">● Personal model</span>':'Watch → adjusted'}</span></h3>
+    <table class="bk">
+      ${bkRow('var(--violet)','Resting',d.restWatch,d.rest,d.ready?`${d.formula}${d.isToday?' · '+Math.round(d.frac*100)+'% of day':''}`:'needs profile')}
+      ${bkRow('var(--orange)','Active',d.activeWatch,d.activeAdj,d.hasHealth?'type-weighted':'no data')}
+      ${bkRow('var(--yellow)','Food digestion',null,d.tef,Math.round(set.tef*100)+'% of intake')}
+      <tr class="tot"><td>Total burned</td><td class="n w">${d.hasHealth?fmt(d.watchTotal):'—'}</td><td class="n a">${fmt(d.burnSoFar)}</td><td class="dl">${d.hasHealth&&d.watchTotal?chipDelta(d.burnSoFar/d.watchTotal-1):''}</td></tr>
+    </table>
+    <div class="note">Gray is what the Watch reports. White is the model's estimate. Watch resting energy is a profile-based guess, not a measurement. <b>See the Method tab.</b></div>
+  </div>
+
+  <div class="card">
+    <h3>Workouts <span class="r">${d.wk.length?fmt(d.wkWatch)+' kcal Watch':''}</span></h3>
+    ${d.wk.length?d.wk.map(w=>`<div class="wk"><div class="tt"><i style="background:${CLS[w.cls].c}"></i>${esc(w.type)}</div><div class="kc"><b>${fmt(w.adj)}</b> <small>/ ${fmt(w.kcal)}</small></div><div class="m">${w.min?fmt(w.min)+' min · ':''}${wkExtra(w)}${CLS[w.cls].n} × ${w.f.toFixed(2)}</div><div></div><div class="bar"><b style="width:${(w.kcal/wkMax*100).toFixed(0)}%;background:${CLS[w.cls].c}"></b></div></div>`).join(''):`<div class="empty">No workouts recorded for this day.</div>`}
+    ${d.nonWk>0?`<div class="note">Plus ${fmt(d.nonWk)} kcal of everyday movement (walking around, chores) counted at ×${set.factors.baseActive.toFixed(2)}.</div>`:''}
+  </div>
+
+  <div class="card">
+    <h3>Weight</h3>
+    <form class="row" data-form="weight">
+      <input name="lb" inputmode="decimal" placeholder="lb" value="${S.weights[date]?kgToLb(S.weights[date]).toFixed(1):''}" style="flex:1">
+      <button class="btn" type="submit">Save weigh-in</button>
+    </form>
+    <div class="note">Weigh-ins feed your resting estimate and the calibration check. Same time of day gives the cleanest trend.</div>
+  </div>
+
+  <div class="card">
+    <h3>Watch data ${S.health[date]&&S.health[date].source==='manual'?'<span class="r">manual</span>':''}</h3>
+    <div class="note" style="margin:0 0 10px">${isToday?'Day in progress. Sync before bed so today counts toward your personal model.':(dayQuality(date).ok?'✓ This day counts toward your personal model.':'Not used by the personal model: '+esc(dayQuality(date).why)+'.')}</div>
+    ${syncOn()?`<div style="margin-bottom:10px"><button class="btn sm" data-act="syncnow">⟳ Sync Health (opens Shortcut)</button> <button class="btn sm" data-act="pullnow">Refresh</button></div>`:''}
+    <details><summary>Enter manually</summary>
+      <form data-form="health" style="margin-top:10px">
+        <div class="grid3">
+          <div class="fld"><label class="f">Active kcal</label><input name="active" inputmode="decimal" value="${S.health[date]?Math.round(S.health[date].active):''}"></div>
+          <div class="fld"><label class="f">Resting kcal</label><input name="resting" inputmode="decimal" value="${S.health[date]?Math.round(S.health[date].resting):''}"></div>
+          <div class="fld"><label class="f">Steps</label><input name="steps" inputmode="decimal" value="${S.health[date]&&S.health[date].steps?Math.round(S.health[date].steps):''}"></div>
+        </div>
+        <div class="fld"><label class="f">Workouts, one per line: Type|kcal|min|miles|avg bpm</label><textarea name="raw" placeholder="Running|412|42|4.2|158&#10;Traditional Strength Training|240|55||">${S.health[date]?S.health[date].workouts.map(w=>`${w.type}|${Math.round(w.kcal)}|${Math.round(w.min)}|${w.mi?w.mi:''}|${w.hr?Math.round(w.hr):''}`).join('\n'):''}</textarea><div class="hint">Miles and bpm are optional. They let pace and effort be studied later.</div></div>
+        <button class="btn" type="submit">Save</button>
+      </form>
+    </details>
+  </div>`;
+}
+function wkExtra(w){
+  const bits=[];
+  if(w.mi>0) bits.push(w.mi.toFixed(2)+' mi');
+  if(w.mi>0&&w.min>0&&(w.cls==='run'||w.cls==='walk')){ const t=Math.round(w.min/w.mi*60); bits.push(Math.floor(t/60)+':'+String(t%60).padStart(2,'0')+' /mi'); }
+  if(w.hr>0) bits.push(Math.round(w.hr)+' bpm');
+  return bits.length?bits.join(' · ')+' · ':'';
+}
+function bkRow(color,name,watch,adj,note){
+  const dl=(watch!=null&&watch>0)?chipDelta(adj/watch-1):`<span style="color:var(--tx3)">${esc(note||'')}</span>`;
+  return `<tr><td class="nm"><i style="background:${color}"></i><div>${name}${watch!=null&&watch>0&&note?`<div style="font-size:11.5px;color:var(--tx3)">${esc(note)}</div>`:''}</div></td><td class="n w">${watch!=null&&watch>0?fmt(watch):''}</td><td class="n a">${fmt(adj)}</td><td class="dl">${dl}</td></tr>`;
+}
+function chipDelta(x){
+  if(!Number.isFinite(x)) return '';
+  const p=Math.round(x*100); if(p===0) return '<span style="color:var(--tx3)">0%</span>';
+  return `<span style="color:var(--tx3)">${p>0?'+':'−'}${Math.abs(p)}%</span>`;
+}
+function recentFoods(){
+  const map={};
+  for(let i=0;i<30;i++){ const d=addDays(todayStr(),-i); ((S.log[d]||{}).entries||[]).forEach(e=>{ const key=(e.name||'')+'|'+e.kcal; (map[key]=map[key]||{name:e.name||'',kcal:e.kcal,n:0}).n++; }); }
+  return Object.values(map).sort((a,b)=>b.n-a.n).slice(0,6);
+}
+
+/* ---------- trends ---------- */
+let TREND=[];
+function trendDays(){
+  const out=[]; const end=addDays(todayStr(),-1);
+  for(let i=V.range-1;i>=0;i--){ const d=addDays(end,-i); const c=computeDay(d); out.push({d,c,logged:c.eatenRaw>0&&c.ready&&c.hasHealth}); }
+  return out;
+}
+function niceStep(raw){ const p=Math.pow(10,Math.floor(Math.log10(raw))); const f=raw/p; return (f<=1?1:f<=2?2:f<=5?5:10)*p; }
+function scaleTicks(min,max,count=4){ const step=niceStep((max-min)/count||1); const lo=Math.floor(min/step)*step, hi=Math.ceil(max/step)*step; const t=[]; for(let v=lo;v<=hi+1e-9;v+=step) t.push(v); return {lo,hi,t}; }
+const md=d=>{const [,m,dd]=d.split('-');return +m+'/'+ +dd;};
+
+function colPath(x,yb,w,h,up){
+  const r=Math.min(4,Math.abs(h)/2,w/2);
+  if(up) return `M${x},${yb} L${x},${yb-h+r} Q${x},${yb-h} ${x+r},${yb-h} L${x+w-r},${yb-h} Q${x+w},${yb-h} ${x+w},${yb-h+r} L${x+w},${yb} Z`;
+  return `M${x},${yb} L${x},${yb+h-r} Q${x},${yb+h} ${x+r},${yb+h} L${x+w-r},${yb+h} Q${x+w},${yb+h} ${x+w},${yb+h-r} L${x+w},${yb} Z`;
+}
+const CW=340, CH=190, ML=38, MR=44, MT=12, MB=24;
+// label every k-th day so date text never collides; always keep the newest day
+function labelAt(i,n,slot){ const k=Math.max(1,Math.ceil(36/slot)); return (n-1-i)%k===0; }
+
+function netChart(days){
+  const pts=days.map(x=>x.logged?-x.c.netFull:null); // deficit up
+  const vals=pts.filter(v=>v!=null); if(!vals.length) return '<div class="empty">Log food and sync Watch data to see this chart.</div>';
+  const goal=S.settings.goal.deficit;
+  const sc=scaleTicks(Math.min(0,...vals,0),Math.max(0,goal,...vals)); const n=days.length, pw=CW-ML-MR, ph=CH-MT-MB;
+  const Y=v=>MT+ph-(v-sc.lo)/(sc.hi-sc.lo)*ph, slot=pw/n, bw=Math.min(24,slot*.62);
+  let g=sc.t.map(t=>`<line class="${t===0?'zero':'ax'}" x1="${ML}" x2="${CW-MR}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${ML-6}" y="${Y(t)+3.5}" text-anchor="end">${fmt(t)}</text>`).join('');
+  days.forEach((x,i)=>{
+    const cx=ML+slot*i+slot/2, v=pts[i];
+    if(v!=null&&Math.abs(v)>0.5){ const h=Math.abs(Y(v)-Y(0)); g+=`<path d="${colPath(cx-bw/2,Y(0),bw,h,v>0)}" fill="${v>0?'var(--aqua)':'var(--orange)'}"/>`; }
+    g+=`<rect class="hit" data-i="${i}" x="${ML+slot*i}" y="${MT}" width="${slot}" height="${ph}" fill="transparent"/>`;
+    if(labelAt(i,n,slot)) g+=`<text x="${cx}" y="${CH-7}" text-anchor="middle">${md(x.d)}</text>`;
+  });
+  g+=`<line x1="${ML}" x2="${CW-MR}" y1="${Y(goal)}" y2="${Y(goal)}" stroke="var(--tx3)" stroke-width="1"/><text x="${CW-MR+4}" y="${Y(goal)+3.5}">goal ${fmt(goal)}</text>`;
+  return `<svg viewBox="0 0 ${CW} ${CH}" role="img" aria-label="Daily deficit or surplus">${g}</svg>`;
+}
+function lineChart(days){
+  const ok=days.filter(x=>x.logged); if(ok.length<2) return '<div class="empty">Need two or more complete days.</div>';
+  const allv=ok.flatMap(x=>[x.c.eaten,x.c.burnFull]); const sc=scaleTicks(Math.min(...allv)*.92,Math.max(...allv)*1.04);
+  const n=days.length, pw=CW-ML-MR, ph=CH-MT-MB, slot=pw/n;
+  const X=i=>ML+slot*i+slot/2, Y=v=>MT+ph-(v-sc.lo)/(sc.hi-sc.lo)*ph;
+  const path=key=>{ let s='',pen=false; days.forEach((x,i)=>{ if(!x.logged){pen=false;return;} s+=(pen?'L':'M')+X(i).toFixed(1)+','+Y(x.c[key]).toFixed(1)+' '; pen=true; }); return s; };
+  const last=[...days].map((x,i)=>[x,i]).filter(([x])=>x.logged).pop();
+  let g=sc.t.map(t=>`<line class="ax" x1="${ML}" x2="${CW-MR}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${ML-6}" y="${Y(t)+3.5}" text-anchor="end">${fmt(t)}</text>`).join('');
+  g+=`<path d="${path('burnFull')}" fill="none" stroke="var(--orange)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  g+=`<path d="${path('eaten')}" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  if(last){ const [x,i]=last; [['burnFull','var(--orange)','Burned'],['eaten','var(--blue)','Eaten']].forEach(([k,c,l])=>{ g+=`<circle cx="${X(i)}" cy="${Y(x.c[k])}" r="4" fill="${c}" stroke="#15171a" stroke-width="2"/>`; });
+    const yb=Y(x.c.burnFull), ye=Y(x.c.eaten), gap=Math.abs(yb-ye)<12?6:0;
+    g+=`<text x="${X(i)+8}" y="${yb+3.5-(yb<ye?gap:-gap)}" >Burned</text><text x="${X(i)+8}" y="${ye+3.5+(yb<ye?gap:-gap)}">Eaten</text>`; }
+  g+=`<line id="xh" x1="0" x2="0" y1="${MT}" y2="${MT+ph}" stroke="rgba(255,255,255,.25)" stroke-width="1" style="display:none"/>`;
+  days.forEach((x,i)=>{ g+=`<rect class="hit" data-i="${i}" x="${ML+slot*i}" y="${MT}" width="${slot}" height="${ph}" fill="transparent"/>`;
+    if(labelAt(i,n,slot)) g+=`<text x="${X(i)}" y="${CH-7}" text-anchor="middle">${md(x.d)}</text>`; });
+  return `<svg viewBox="0 0 ${CW} ${CH}" role="img" aria-label="Eaten versus burned calories">${g}</svg>`;
+}
+function weightChart(){
+  const end=addDays(todayStr(),0), start=addDays(end,-(V.range*2-1));
+  const pts=Object.keys(S.weights).filter(d=>d>=start&&d<=end).sort().map(d=>({d,w:kgToLb(S.weights[d])}));
+  if(pts.length<2) return '<div class="empty">Add two or more weigh-ins.</div>';
+  const t0=parseYmd(start), span=parseYmd(end)-t0||1;
+  const sm=pts.map((p,i)=>({...p,s:mean(pts.slice(Math.max(0,i-6),i+1).map(q=>q.w))}));
+  const allv=pts.map(p=>p.w); const sc=scaleTicks(Math.min(...allv)-1,Math.max(...allv)+1,3);
+  const pw=CW-ML-MR, ph=CH-MT-MB, X=d=>ML+(parseYmd(d)-t0)/span*pw, Y=v=>MT+ph-(v-sc.lo)/(sc.hi-sc.lo)*ph;
+  let g=sc.t.map(t=>`<line class="ax" x1="${ML}" x2="${CW-MR}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${ML-6}" y="${Y(t)+3.5}" text-anchor="end">${t.toFixed(t%1?1:0)}</text>`).join('');
+  g+=pts.map(p=>`<circle cx="${X(p.d)}" cy="${Y(p.w)}" r="2.5" fill="var(--tx3)" opacity=".7"/>`).join('');
+  g+=`<path d="${sm.map((p,i)=>(i?'L':'M')+X(p.d).toFixed(1)+','+Y(p.s).toFixed(1)).join(' ')}" fill="none" stroke="var(--violet)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const l=sm[sm.length-1]; g+=`<circle cx="${X(l.d)}" cy="${Y(l.s)}" r="4" fill="var(--violet)" stroke="#15171a" stroke-width="2"/><text x="${X(l.d)+8}" y="${Y(l.s)+3.5}">${l.s.toFixed(1)}</text>`;
+  g+=`<text x="${ML}" y="${CH-7}">${md(pts[0].d)}</text><text x="${CW-MR}" y="${CH-7}" text-anchor="end">${md(end)}</text>`;
+  return `<svg viewBox="0 0 ${CW} ${CH}" role="img" aria-label="Weight trend">${g}</svg>`;
+}
+
+function viewTrends(){
+  TREND=trendDays(); const L=TREND.filter(x=>x.logged);
+  const aE=mean(L.map(x=>x.c.eaten)), aB=mean(L.map(x=>x.c.burnFull)), aN=aE-aB;
+  return `
+  <div class="top"><div><div class="date">Trends</div><div class="sub">Completed days · full-day burn</div></div>
+    <div class="seg">${[7,14,30].map(n=>`<button class="${V.range===n?'on':''}" data-act="range" data-v="${n}">${n}d</button>`).join('')}</div></div>
+  <div class="tiles">
+    <div class="tile"><div class="k">Avg eaten</div><div class="v num">${fmt(aE)}</div><div class="s">${L.length} days</div></div>
+    <div class="tile"><div class="k">Avg burned</div><div class="v num">${fmt(aB)}</div><div class="s">adjusted</div></div>
+    <div class="tile"><div class="k">Avg net</div><div class="v num">${L.length?sgn(aN):'—'}</div><div class="s">${L.length?(aN<0?'deficit':'surplus'):''}</div></div>
+  </div>
+  <div class="card"><h3>Deficit by day <span class="r">goal ${fmt(S.settings.goal.deficit)}</span></h3>
+    <div class="lgnd"><span><i style="background:var(--aqua)"></i>Deficit</span><span><i style="background:var(--orange)"></i>Surplus</span></div>
+    <div class="chart" data-chart="net">${netChart(TREND)}<div class="tip"></div></div></div>
+  <div class="card"><h3>Eaten vs burned</h3>
+    <div class="lgnd"><span><i style="background:var(--blue)"></i>Eaten</span><span><i style="background:var(--orange)"></i>Burned</span></div>
+    <div class="chart" data-chart="line">${lineChart(TREND)}<div class="tip"></div></div></div>
+  <div class="card"><h3>Weight <span class="r">lb · 7-entry average</span></h3>
+    <div class="chart">${weightChart()}</div></div>
+  ${personalCard()}
+  ${qualityCard()}
+  <div class="card"><h3>Table</h3><details open><summary>Show data table</summary><table><tr><th>Day</th><th>Eaten</th><th>Burned</th><th>Net</th></tr>
+    ${TREND.slice().reverse().map(x=>`<tr><td>${md(x.d)}</td><td>${x.logged?fmt(x.c.eaten):'—'}</td><td>${x.logged?fmt(x.c.burnFull):'—'}</td><td>${x.logged?sgn(x.c.netFull):'—'}</td></tr>`).join('')}</table></details></div>`;
+}
+function personalCard(){
+  const f=PERSONAL.fit, mode=S.settings.personalMode, on=PERSONAL.on;
+  const chip=on?'<span class="chip good">● Active</span>':mode==='off'?'<span class="chip">Off</span>':'<span class="chip warn">Learning</span>';
+  const pr=(label,have,goal)=>`<div style="margin-bottom:11px"><div style="display:flex;justify-content:space-between;font-size:13px"><span style="color:var(--tx2)">${label}</span><b class="num">${fmt(have)} / ${goal}</b></div><div class="bar"><b style="width:${(clamp(have/goal,0,1)*100).toFixed(0)}%;background:${have>=goal?'var(--green)':'var(--blue)'}"></b></div></div>`;
+  let body=pr('Days used by the fit',f.nDays,GATE.days)+pr('Weigh-ins used',f.nWeights,GATE.weighins)+pr('Days spanned by weigh-ins',f.span,GATE.span);
+  if(f.ok){
+    body+=`<div class="kv"><span>Burn-estimate precision</span><b>± ${fmt(f.tdeeSd)} kcal/day${f.tdeeSd>GATE.sd?' (needs ≤ '+GATE.sd+')':''}</b></div>`;
+    body+=`<div class="grid2" style="margin:12px 0"><div class="tile" style="background:var(--card2)"><div class="k">Literature model</div><div class="v num">${fmt(f.tdeePrior)}</div><div class="s">avg kcal/day</div></div><div class="tile" style="background:var(--card2)"><div class="k">Your data says</div><div class="v num">${fmt(f.tdeePost)}</div><div class="s">± ${fmt(f.tdeeSd)} · ${sgn((f.tdeePost/f.tdeePrior-1)*100).replace(/(\d+)/,'$1%')}</div></div></div>`;
+    body+=`<table class="ev"><tr><th>Factor</th><th>Literature → yours</th><th>Status</th></tr>${PKEYS.map(k=>{const t=f.theta[k];return `<tr><td>${t.label}</td><td style="color:var(--tx)">×${t.lit.toFixed(2)} → ×${t.mean.toFixed(2)} <span style="color:var(--tx3)">±${t.sd.toFixed(2)}</span></td><td style="font-weight:500;color:var(--tx2)">${t.learned?'learning':'prior'}</td></tr>`;}).join('')}</table>`;
+  } else body+=`<div class="empty">${esc(f.why||'')}</div>`;
+  body+=`<div class="note">${on?'Your fitted factors are being used on every screen.':'Literature factors are in use until the model is ready (14+ days, 7+ weigh-ins over 12+ days, and ±250 kcal/day or better).'} Factors marked <b>prior</b> haven't moved because your data can't separate them yet. That is expected for activities you rarely do. Anything missing from your food log gets absorbed into the burn estimate, so log consistently.</div>`;
+  body+=`<div style="margin-top:10px"><button class="btn sm ${mode==='off'?'pri':''}" data-act="personalToggle">${mode==='off'?'Turn on auto-learning':'Turn off (literature factors only)'}</button></div>`;
+  return `<div class="card"><h3>Personal model <span class="r">${chip}</span></h3>${body}</div>`;
+}
+function qualityCard(){
+  const end=addDays(todayStr(),-1), rows=[];
+  for(let i=0;i<14;i++){ const d=addDays(end,-i); rows.push({d,q:dayQuality(d)}); }
+  const ok=rows.filter(r=>r.q.ok).length;
+  return `<div class="card"><h3>Data quality <span class="r">${ok} of 14 days usable</span></h3>
+    <details ${ok<14?'open':''}><summary>Why days are or aren't used</summary>
+    ${rows.map(r=>`<div class="kv"><span>${md(r.d)}</span><b style="font-weight:600;color:var(--tx2)">${r.q.ok?'✓ usable':'⚠ '+esc(r.q.why)}</b></div>`).join('')}</details>
+    <div class="note">A day feeds the model only if food is fully logged (800+ kcal), the Watch synced after 8:30 pm that day, and you haven't excluded it. Days that fail just split the record into stretches, so nothing is distorted.</div></div>`;
+}
+function toCSV(){
+  const dates=[...new Set([...Object.keys(S.log),...Object.keys(S.health),...Object.keys(S.weights)])].sort();
+  const cols=['date','eaten_kcal','usable_for_model','quality_note','excluded_by_user','watch_active_kcal','watch_resting_kcal','steps','hr_samples','weight_lb','n_workouts','run_kcal','run_min','run_mi','run_avg_bpm','walk_kcal','cycle_kcal','hiit_kcal','strength_kcal','other_kcal','nonworkout_active_kcal','model_resting_kcal','model_active_kcal','model_tef_kcal','model_burn_kcal','last_synced'];
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"', r1=v=>Number.isFinite(v)?+v.toFixed(1):'';
+  const rows=dates.map(d=>{
+    const c=computeDay(d), qq=dayQuality(d), h=S.health[d], by={};
+    c.wk.forEach(w=>{ const o=by[w.cls]=by[w.cls]||{k:0,m:0,mi:0,hr:[]}; o.k+=w.kcal; o.m+=w.min; o.mi+=w.mi; if(w.hr>0) o.hr.push(w.hr); });
+    const g=(cl,f)=>by[cl]?r1(by[cl][f]):'';
+    return [d,c.eatenRaw||'',qq.ok?1:0,q(qq.why),(S.log[d]&&S.log[d].skip)?1:0,h?r1(h.active):'',h?r1(h.resting):'',h&&h.steps?Math.round(h.steps):'',h&&h.hrSamples?Math.round(h.hrSamples):'',S.weights[d]?r1(kgToLb(S.weights[d])):'',c.wk.length,
+      g('run','k'),g('run','m'),g('run','mi'),by.run&&by.run.hr.length?r1(mean(by.run.hr)):'',g('walk','k'),g('cycle','k'),g('hiit','k'),g('strength','k'),g('other','k'),h?r1(c.nonWk):'',
+      c.ready?r1(c.rmrFull):'',h?r1(c.activeAdj):'',r1(c.tef),c.ready&&h?r1(c.burnFull):'',h&&h.updated?q(h.updated):''].join(',');
+  });
+  return cols.join(',')+'\n'+rows.join('\n')+'\n';
+}
+function wireCharts(){
+  const tip=(box,html,x)=>{ const t=box.querySelector('.tip'); t.innerHTML=html; t.style.opacity=1; const w=box.clientWidth; const tw=t.offsetWidth; t.style.left=clamp(x-tw/2,0,w-tw)+'px'; t.style.top='0px'; };
+  document.querySelectorAll('.chart[data-chart]').forEach(box=>{
+    const kind=box.dataset.chart, svg=box.querySelector('svg'); if(!svg) return;
+    const hide=()=>{ box.querySelector('.tip').style.opacity=0; const xh=box.querySelector('#xh'); if(xh) xh.style.display='none'; };
+    box.addEventListener('pointermove',e=>{
+      const r=e.target.closest('.hit'); if(!r){hide();return;}
+      const x=TREND[+r.dataset.i]; if(!x||!x.logged){ tip(box,`<b>${md(TREND[+r.dataset.i].d)}</b><div>No complete data</div>`,e.clientX-box.getBoundingClientRect().left); return; }
+      const c=x.c, rowS=(col,l,v)=>`<div><i style="background:${col}"></i>${l} <span style="color:var(--tx);margin-left:auto;padding-left:14px">${v}</span></div>`;
+      const html=`<b>${md(x.d)}</b>`+(kind==='net'?rowS(c.netFull<0?'var(--aqua)':'var(--orange)',c.netFull<0?'Deficit':'Surplus',fmt(Math.abs(c.netFull))):'')+rowS('var(--blue)','Eaten',fmt(c.eaten))+rowS('var(--orange)','Burned',fmt(c.burnFull));
+      tip(box,html,e.clientX-box.getBoundingClientRect().left);
+      const xh=box.querySelector('#xh'); if(xh){ const cx=+r.getAttribute('x')+ +r.getAttribute('width')/2; xh.setAttribute('x1',cx); xh.setAttribute('x2',cx); xh.style.display=''; }
+    });
+    box.addEventListener('pointerleave',hide);
+  });
+}
+
+/* ---------- profile ---------- */
+function viewProfile(){
+  const s=S.settings, p=s.profile, d=todayStr();
+  const kg=weightKgFor(d), cm=p.heightIn?p.heightIn*CM_PER_IN:null, age=ageOn(d);
+  const ready=profileReady(d);
+  const mif=ready?rmrMifflin(kg,cm,age,p.sex):NaN, hb=ready?rmrHB(kg,cm,age,p.sex):NaN;
+  const kat=(kg&&p.bodyFatPct>0)?rmrKatch(kg*(1-p.bodyFatPct/100)):NaN;
+  const wr=Object.keys(S.health).sort().slice(-7).map(k=>S.health[k].resting).filter(v=>v>0);
+  const watchRest=mean(wr);
+  const rm=rmrFor(d);
+  const ft=p.heightIn?Math.floor(p.heightIn/12):'', inch=p.heightIn?+(p.heightIn%12).toFixed(1):'';
+  const sl=(k,label,min,max,step,val,suffix,pct)=>`<div class="fld"><label class="f">${label}</label><div class="sl"><input type="range" data-k="${k}" data-t="${pct?'pct':'num'}" min="${min}" max="${max}" step="${step}" value="${val}" data-out="o_${k.replace(/\./g,'_')}"><output id="o_${k.replace(/\./g,'_')}">${pct?Math.round(val)+'%':(+val).toFixed(2)}</output></div></div>`;
+  const ingest=syncOn()?`${base()}/health/${todayStr()}`:'';
+  return `
+  <div class="top"><div><div class="date">Profile</div><div class="sub">The more accurate this is, the better the model</div></div></div>
+  <div class="card"><h3>About you</h3>
+    <div class="fld"><label class="f">Sex (used by the resting-energy formula)</label><div class="seg"><button class="${p.sex==='m'?'on':''}" data-act="sex" data-v="m">Male</button><button class="${p.sex==='f'?'on':''}" data-act="sex" data-v="f">Female</button></div></div>
+    <div class="grid3">
+      <div class="fld"><label class="f">Birth year</label><input data-k="profile.birthYear" data-t="num" inputmode="numeric" placeholder="2006" value="${p.birthYear||''}"><div class="hint">Defaults to 2006 (age 20) until you change it.</div></div>
+      <div class="fld"><label class="f">Height ft</label><input id="hft" inputmode="numeric" placeholder="5" value="${ft}"></div>
+      <div class="fld"><label class="f">in</label><input id="hin" inputmode="decimal" placeholder="10" value="${inch}"></div>
+    </div>
+    <div class="grid2">
+      <div class="fld"><label class="f">Starting weight (lb)</label><input data-k="profile.weightLb" data-t="num" inputmode="decimal" placeholder="175" value="${p.weightLb||''}"><div class="hint">Your latest weigh-in overrides this automatically.</div></div>
+      <div class="fld"><label class="f">Body fat % (optional)</label><input data-k="profile.bodyFatPct" data-t="num" inputmode="decimal" placeholder="e.g. 18" value="${p.bodyFatPct||''}"><div class="hint">Only use a number from a DEXA, scale or calipers you trust.</div></div>
+    </div>
+    <label style="display:flex;gap:10px;align-items:center;font-size:13.5px;color:var(--tx2)"><input type="checkbox" data-k="profile.useBF" style="width:auto" ${p.useBF?'checked':''}> Use body fat (Katch-McArdle) instead of Mifflin-St Jeor</label>
+  </div>
+
+  <div class="card"><h3>Resting energy check <span class="r">used: ${rm.formula}</span></h3>
+    <div class="kv"><span>Mifflin-St Jeor</span><b>${fmt(mif)} kcal</b></div>
+    <div class="kv"><span>Harris-Benedict (revised)</span><b>${fmt(hb)} kcal</b></div>
+    <div class="kv"><span>Katch-McArdle ${p.bodyFatPct>0?'':'(needs body fat)'}</span><b>${fmt(kat)} kcal</b></div>
+    <div class="kv"><span>Apple Watch resting (7-day avg)</span><b>${fmt(watchRest)} kcal</b></div>
+    ${Number.isFinite(watchRest)&&Number.isFinite(mif)?`<div class="note">Watch is ${Math.abs(Math.round((watchRest/mif-1)*100))}% ${watchRest>mif?'higher':'lower'} than Mifflin-St Jeor for your profile. The model uses ${rm.formula}.</div>`:'<div class="note">Fill in the profile above to see how the formulas compare with what your Watch reports.</div>'}
+  </div>
+
+  <div class="card"><h3>Goals</h3>
+    <div class="fld"><label class="f">Daily deficit target (kcal)</label><div class="sl"><input type="range" data-k="goal.deficit" data-t="num" min="0" max="1000" step="50" value="${s.goal.deficit}" data-out="o_deficit"><output id="o_deficit">${s.goal.deficit}</output></div><div class="hint">0 = maintain. 500/day is roughly 1 lb/week by the usual rule of thumb.</div></div>
+    <div class="fld"><label class="f">Active-burn ring goal (kcal)</label><div class="sl"><input type="range" data-k="goal.activeGoal" data-t="num" min="100" max="1500" step="50" value="${s.goal.activeGoal}" data-out="o_ag"><output id="o_ag">${s.goal.activeGoal}</output></div></div>
+  </div>
+
+  <div class="card"><h3>Correction model <span class="r">young-adult defaults</span></h3>
+    ${sl('factors.run','Running',0.5,1.3,0.01,s.factors.run)}
+    ${sl('factors.walk','Walking / hiking',0.5,1.3,0.01,s.factors.walk)}
+    ${sl('factors.cycle','Cycling',0.5,1.3,0.01,s.factors.cycle)}
+    ${sl('factors.hiit','HIIT / mixed',0.5,1.3,0.01,s.factors.hiit)}
+    ${sl('factors.strength','Strength training',0.5,1.3,0.01,s.factors.strength)}
+    ${sl('factors.other','Other (rowing, swimming, elliptical…)',0.5,1.3,0.01,s.factors.other)}
+    ${sl('factors.baseActive','Everyday movement (non-workout active)',0.5,1.3,0.01,s.factors.baseActive)}
+    ${sl('tef','Thermic effect of food (% of intake)',0,15,1,s.tef*100,'',true)}
+    ${sl('intakePad','Add-back for food-log under-counting',0,30,1,s.intakePad*100,'',true)}
+    <div class="note">×1.00 trusts the Watch exactly. These are the literature starting points: lab studies in young adults, correcting only where studies agree on the direction of error. ${PERSONAL.on?'<b>Your personal model is active, so fitted values are used instead.</b> Turn it off in Trends to use these.':'Once the personal model has enough of your data it takes over automatically (see Trends).'}</div>
+    <div class="fld" style="margin-top:12px"><label class="f">Weigh-ins are taken</label><div class="seg"><button class="${s.weighTime!=='pm'?'on':''}" data-act="weighTime" data-v="am">Morning, before food</button><button class="${s.weighTime==='pm'?'on':''}" data-act="weighTime" data-v="pm">Evening, after food</button></div><div class="hint">Pick one and keep it. It tells the model which days' food a weigh-in reflects.</div></div>
+    <div class="kv"><span>Personal model</span><b>${PERSONAL.on?'active':s.personalMode==='off'?'off':'learning'}</b></div>
+  </div>
+
+  <div class="card"><h3>Apple Watch sync <span class="r"><span class="dot" id="syncdot"></span> <span id="synctx"></span></span></h3>
+    <div class="fld"><label class="f">Firebase project ID</label><input data-k="sync.url" placeholder="your-project-id" value="${esc(s.sync.url)}" autocapitalize="off" autocorrect="off"></div>
+    <div class="fld"><label class="f">Secret key (long and random — acts as your password)</label><div class="row" style="display:flex;gap:8px"><input data-k="sync.secret" value="${esc(s.sync.secret)}" autocapitalize="off" autocorrect="off"><button class="btn" data-act="genSecret" type="button">Generate</button></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm pri" data-act="testSync">Test connection</button>${ingest?'<button class="btn sm" data-act="copyIngest">Copy Shortcut URL</button>':''}</div>
+    ${ingest?`<div class="note">Shortcut PATCH target for today:<br><code>${esc(ingest)}</code><br>Swap the date for each day. The guide has the full steps.</div>`:'<div class="note">Paste your Firebase project ID and a secret, publish the rules from <b>firestore.rules</b>, then follow SHORTCUT_SETUP.md.</div>'}
+  </div>
+
+  <div class="card"><h3>Data</h3>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn sm" data-act="export">Export JSON</button>
+      <button class="btn sm" data-act="exportCsv">Export CSV</button>
+      <button class="btn sm" data-act="import">Import JSON</button>
+      <button class="btn sm" data-act="demo">Load demo data</button>
+      <button class="btn sm danger" data-act="clear">Erase local data</button>
+    </div><input type="file" id="file" accept="application/json" style="display:none">
+  </div>`;
+}
+
+/* ---------- method ---------- */
+function viewMethods(){
+  return `
+  <div class="top"><div><div class="date">Method</div><div class="sub">What gets adjusted, and why</div></div></div>
+  <div class="card meth">
+    <p>Wrist devices measure heart rate well but turn it into calories with an algorithm, and that step is where the error lives. The corrections below are conservative and are all visible in the breakdown on the Today tab. Nothing is hidden.</p>
+
+    <h4>1 · Resting energy: replace the Watch's guess</h4>
+    <p>The Watch's resting number comes from your profile, not from measuring you, and Apple doesn't publish the formula. Community reports suggest a Harris-Benedict style equation, which I could not confirm. Against indirect calorimetry, Mifflin-St Jeor came out unbiased in a 337-adult comparison while the other common equations tended to run high. Another comparison found the calculated value off by more than 10% for 22% of people with Mifflin versus 33% with Harris-Benedict. Even Mifflin misses by 10%+ for roughly a third of individuals, so a ±10% band is shown. If you know a reliable body-fat %, Katch-McArdle (lean-mass based) is available.</p>
+
+    <h4>2 · Active energy: corrected by activity, from young-adult data</h4>
+    <p><b>Reference group: young adult male (~20 y).</b> The Watch's energy error is large and depends on the activity, and the evidence for this group is thin: the closest study had 11 men (mean age 22.5, 156 lb, 5′9″) on an Apple Watch Series 6, in short lab bouts against a gas analyzer. The rule used here: <b>correct only where the studies agree on the direction of error</b>. Where they disagree or don't exist, the factor stays at ×1.00 and the ± band widens.</p>
+    <table class="ev">
+      <tr><th>Activity</th><th>What the studies found</th><th>Applied</th></tr>
+      <tr><td>Running</td><td>Watch read high by +12% to +49% across 6.4–11.2 km/h in young men, least error at the fastest speeds (~+23% at 9.6–11.2 km/h); +16% for running in a mixed adult group</td><td>×0.80</td></tr>
+      <tr><td>Walking / hiking</td><td>+11% over in a 30-adult lab study (age 27)</td><td>×0.90</td></tr>
+      <tr><td>Cycling</td><td>−3% in one study, −16% in a young-adult bike-ergometer study: probably reads low, but inconsistent</td><td>×1.00</td></tr>
+      <tr><td>HIIT / strength</td><td>Weak agreement with calorimetry (r 0.10–0.34 in resistance exercise), direction unclear</td><td>×1.00 ±35%</td></tr>
+      <tr><td>Everyday movement</td><td>Chores and stairs read 25–35% low, typing and walking read high; the daily total ran about 394 kcal/day low with huge individual spread</td><td>×1.00</td></tr>
+    </table>
+    <p>The Series 6 also read about 42–48% high during seated rest in that young-male study, but that is the Watch's workout-mode estimate, not the Health app's resting-energy figure. Step 1 replaces that figure with a formula, so nothing is applied for it. Across a whole session the same study found about +19–22% overall.</p>
+    <p>Other young-adult results are consistent with big, activity-dependent error and no clean fix. One college-student study found 42% mean absolute error across rest and treadmill intensities, and another found low-to-moderate validity and reliability. Wearables in general under-read at higher daily energy expenditure, so a high-burn day is where the Watch is most likely to be low.</p>
+    <p>Per-activity ± bands: running and walking ±25%, cycling ±20%, HIIT/strength ±35%, other ±25%, everyday movement ±25%, resting ±10%. They combine in quadrature into the ± shown on the Today tab.</p>
+
+    <h4>3 · No double counting</h4>
+    <p>Workout calories are already part of the day's active total. The app applies each workout's type factor to its own calories and applies the everyday-movement factor only to the remainder.</p>
+
+    <h4>4 · Food digestion (thermic effect)</h4>
+    <p>Digesting food costs roughly 10% of intake (8–15% in the literature) and isn't in the Watch's resting or active numbers. The app adds it back, scaled to what you ate.</p>
+
+    <h4>5 · Under-logging</h4>
+    <p>Studies using doubly labeled water find people under-report intake by about 15% on average (around 350 kcal/day), more at higher body weight, and by about a third in one adolescent cohort. The default add-back is 0% so your logs stay your logs. If you suspect you under-count (restaurant meals, oils, drinks), raise it.</p>
+
+    <h4>6 · Your personal model: learns from your data</h4>
+    <p>The literature factors above are only the starting guess. As you log food, weigh in and sync, the app asks which correction factors would best explain how your scale actually moved. Over any stretch, weight change is roughly (food eaten − energy burned) ÷ 3,500 kcal per pound (the app works that out internally). It fits the resting scale and each activity factor to your weigh-ins with a Bayesian regression that is shrunk toward the literature values, so a factor only moves as far as your data justifies.</p>
+    <ul>
+      <li>Only complete days count: food logged (800+ kcal), Watch synced after 8:30 pm, not excluded by you. Unusable days split the record into stretches, so gaps can't corrupt the maths.</li>
+      <li>It takes over automatically after 14+ usable days, 7+ weigh-ins spanning 12+ days, and a burn estimate precise to about ±250 kcal/day. Before that, the literature factors stay in force.</li>
+      <li>Limits: day-to-day scale noise (water, food in transit) is large. A few weeks pins down your <i>overall</i> burn well but separates individual activities poorly, and activities you rarely do stay near the literature value. Any error in your food log is absorbed into the burn estimate, so log consistently.</li>
+    </ul>
+
+    <h4>Limits</h4>
+    <ul><li>Resting energy accrues through the day, so today's net uses the elapsed fraction; the "day-end" tile projects a full day.</li><li>A bad profile (wrong weight, birth year, height) skews everything. Weigh in regularly.</li><li>The studies tested several Watch generations (Series 1, 4, 6, 7, 8) and Apple revises its algorithms, so these factors can drift from your device. <b>No published energy-expenditure validation of the Apple Watch SE turned up.</b> The SE has an older-generation optical heart sensor than the Series 6 used in the key study but runs the same watchOS, so the Series 6 results are used as the closest proxy.</li><li>The Watch calculates calories from the age, sex, height and weight in your Health profile. Keep that profile current, since a stale weight skews every number.</li><li>Pace matters for running: the over-read shrinks at faster speeds, which this model does not know. The personal model is the safety net.</li><li>This is a tracking aid, not medical advice.</li></ul>
+
+    <h4>Sources</h4>
+    <ul>
+      <li><a href="https://pubmed.ncbi.nlm.nih.gov/23631843/">Clin Nutr 2013 — RMR equation bias, 337 adults</a></li>
+      <li><a href="https://pubmed.ncbi.nlm.nih.gov/12963943/">J Am Diet Assoc 2003 — Mifflin vs Harris-Benedict vs Owen</a></li>
+      <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7299486">Br J Nutr — equations vs calorimetry in 125 women</a></li>
+      <li><a href="https://pubmed.ncbi.nlm.nih.gov/37517888/">J Sci Med Sport 2023 — Apple Watch 6 energy expenditure</a></li>
+      <li><a href="https://pubmed.ncbi.nlm.nih.gov/34957939/">Eur J Sport Sci 2023 — Apple Watch 6, Polar, Fitbit</a></li>
+      <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5491979">Stanford 7-device comparison, J Pers Med 2017</a></li>
+      <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11560992">Living review of wearable accuracy</a></li>
+      <li><a href="https://www.sciencedirect.com/science/article/pii/S1440244023001779">J Sci Med Sport 2023 — Apple Watch 6 in 11 young men (per-speed tables)</a></li>
+      <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5325221/">Lab + free-living Apple Watch energy vs reference, 30 adults</a></li>
+      <li><a href="https://experts.umn.edu/en/publications/accuracy-of-commercially-available-smartwatches-in-assessing-ener/">Pope et al. 2019 — Apple Watch in 25 college students</a></li>
+      <li><a href="https://read.qxmd.com/read/29619803/measuring-the-validity-and-reliability-of-the-apple-watch-as-a-physical-activity-monitor">Zhang et al. 2019 — Apple Watch in 30 college students</a></li>
+      <li><a href="https://iopscience.iop.org/article/10.1088/1361-6579/adfcaf">Apple Watch 7 on a bike ergometer, 35 young adults</a></li>
+      <li><a href="https://www.mdpi.com/1424-8220/26/8/2526">Sensors 2026 — smartwatch EE in endurance vs resistance exercise</a></li>
+      <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3862460">Underreporting of intake vs doubly labeled water</a></li>
+      <li><a href="https://www.hsph.harvard.edu/obesity-prevention-source/energy-balance/">Harvard Chan — energy balance components</a></li>
+    </ul>
+  </div>`;
+}
+
+/* ---------- actions ---------- */
+function toast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),2400); }
+function setPath(o,p,v){ const a=p.split('.'); for(let i=0;i<a.length-1;i++) o=o[a[i]]; o[a[a.length-1]]=v; }
+function saveSettings(){ push('settings'); }
+function evalKcal(s){ const parts=String(s).replace(/,/g,'').split('+').map(x=>parseFloat(x)); return parts.every(Number.isFinite)?sum(parts):NaN; }
+function addFood(name,kcal){
+  const date=V.date, L=S.log[date]=S.log[date]||{entries:[]};
+  L.entries.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),t:Date.now(),name:name.trim(),kcal:Math.round(kcal)});
+  push('log/'+date); render();
+}
+document.addEventListener('submit',e=>{
+  const f=e.target.closest('form[data-form]'); if(!f) return; e.preventDefault();
+  const fd=new FormData(f), kind=f.dataset.form;
+  if(kind==='food'){ const k=evalKcal(fd.get('kcal')); if(!(k>0)){toast('Enter calories, e.g. 350 or 200+150');return;} addFood(fd.get('name')||'',k); }
+  if(kind==='weight'){ const lb=parseFloat(fd.get('lb')); if(!(lb>50&&lb<700)){toast('Enter weight in lb');return;} S.weights[V.date]=lbToKg(lb); push('weights/'+V.date); render(); toast('Weigh-in saved'); }
+  if(kind==='health'){ S.health[V.date]={active:num(fd.get('active')),resting:num(fd.get('resting')),steps:num(fd.get('steps')),hrSamples:0,workouts:parseRaw(fd.get('raw')),updated:new Date().toISOString(),source:'manual'}; persist(); render(); toast('Saved'); }
+});
+document.addEventListener('change',e=>{
+  const el=e.target;
+  if(el.id==='hft'||el.id==='hin'){ const ft=num(document.getElementById('hft').value), inch=num(document.getElementById('hin').value); S.settings.profile.heightIn=(ft||inch)?ft*12+inch:null; saveSettings(); render(); return; }
+  if(el.id==='file'){ const f=el.files[0]; if(!f) return; f.text().then(t=>{ try{ const j=JSON.parse(t); S.log=j.log||{}; S.weights=j.weights||{}; S.health=j.health||{}; if(j.settings){ const sy=S.settings.sync; S.settings=deepMerge(DEF,{...migrate(j.settings),sync:sy}); } persist(); if(syncOn()){ Object.keys(S.log).forEach(d=>push('log/'+d)); Object.keys(S.weights).forEach(d=>push('weights/'+d)); push('settings'); } render(); toast('Imported'); }catch(err){ toast('Not a valid export file'); } }); return; }
+  const k=el.dataset&&el.dataset.k; if(!k) return;
+  let v=el.type==='checkbox'?el.checked:el.value;
+  if(el.dataset.t==='num') v=v===''?null:parseFloat(v);
+  if(el.dataset.t==='pct') v=parseFloat(v)/100;
+  setPath(S.settings,k,v);
+  if(k.startsWith('sync.')){ persist(); if(S.settings.sync.url&&S.settings.sync.secret) pull(); render(); } else { saveSettings(); render(); }
+});
+document.addEventListener('input',e=>{
+  const el=e.target; if(el.type==='range'&&el.dataset.out){ const o=document.getElementById(el.dataset.out); if(o) o.textContent=el.dataset.t==='pct'?Math.round(el.value)+'%':(el.dataset.k&&el.dataset.k.startsWith('factors')?(+el.value).toFixed(2):el.value); }
+});
+document.addEventListener('click',e=>{
+  const a=e.target.closest('[data-act]'); if(!a) return; const act=a.dataset.act;
+  switch(act){
+    case 'tab': V.tab=a.dataset.v; window.scrollTo(0,0); render(); break;
+    case 'prevDay': V.date=addDays(V.date,-1); render(); break;
+    case 'nextDay': if(V.date<todayStr()){ V.date=addDays(V.date,1); render(); } break;
+    case 'goToday': V.date=todayStr(); render(); break;
+    case 'quick': addFood(a.dataset.n,+a.dataset.k); break;
+    case 'delFood': { const L=S.log[V.date]; L.entries=L.entries.filter(x=>x.id!==a.dataset.id); push('log/'+V.date); render(); break; }
+    case 'range': V.range=+a.dataset.v; render(); break;
+    case 'sex': S.settings.profile.sex=a.dataset.v; saveSettings(); render(); break;
+    case 'syncnow': location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Health Sync'); setTimeout(pull,6000); setTimeout(pull,15000); toast('Running Shortcut…'); break;
+    case 'pullnow': pull().then(()=>toast('Refreshed')); break;
+    case 'genSecret': { const b=crypto.getRandomValues(new Uint8Array(18)); S.settings.sync.secret=Array.from(b,x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join(''); persist(); render(); toast('Secret generated — put the same one in your rules'); break; }
+    case 'testSync': { if(!syncOn()){toast('Enter project ID and secret first');break;} fsReq('PATCH','ping/ping',{fields:{t:{stringValue:String(Date.now())}}}).then(()=>{ setSync(true,'Connection OK'); toast('Connection OK'); pull(); }).catch(err=>{ setSync(false,err.message); toast(err.message); }); break; }
+    case 'copyIngest': navigator.clipboard&&navigator.clipboard.writeText(base()+'/health/'+todayStr()).then(()=>toast('Copied')); break;
+    case 'personalToggle': S.settings.personalMode=S.settings.personalMode==='off'?'auto':'off'; saveSettings(); render(); break;
+    case 'weighTime': S.settings.weighTime=a.dataset.v; saveSettings(); render(); break;
+    case 'toggleSkip': { const L=S.log[V.date]=S.log[V.date]||{entries:[]}; L.skip=a.checked; push('log/'+V.date); render(); break; }
+    case 'exportCsv': { const blob=new Blob([toCSV()],{type:'text/csv'}); const u=URL.createObjectURL(blob); const l=document.createElement('a'); l.href=u; l.download='balance-data-'+todayStr()+'.csv'; l.click(); setTimeout(()=>URL.revokeObjectURL(u),2000); break; }
+    case 'export': { const blob=new Blob([JSON.stringify({settings:{...S.settings,sync:undefined},log:S.log,weights:S.weights,health:S.health},null,1)],{type:'application/json'}); const u=URL.createObjectURL(blob); const l=document.createElement('a'); l.href=u; l.download='balance-'+todayStr()+'.json'; l.click(); setTimeout(()=>URL.revokeObjectURL(u),2000); break; }
+    case 'import': document.getElementById('file').click(); break;
+    case 'demo': demo(); break;
+    case 'clear': if(confirm('Erase all data stored on this device? (Cloud data, if synced, stays.)')){ localStorage.removeItem(LS); S=load(); render(); } break;
+  }
+});
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ const t=todayStr(); if(V.date!==t&&V.tab==='today'&&!V._pinned) V.date=t; pull(); } });
+
+function demo(){
+  if(syncOn()){ toast('Disconnect sync first so demo data stays local'); return; }
+  const p=S.settings.profile; Object.assign(p,{sex:'m',birthYear:p.birthYear||1999,heightIn:p.heightIn||70,weightLb:p.weightLb||182});
+  const types=[['Running',0.9],['Traditional Strength Training',0.6],['Cycling',1.1],['HIIT',0.8]];
+  for(let i=1;i<=28;i++){
+    const d=addDays(todayStr(),-i), r=(Math.sin(i*12.9898)*43758.5453)%1, rr=Math.abs(r);
+    const active=380+rr*520, wk=[]; if(i%2===0){ const t=types[i%4]; wk.push({type:t[0],kcal:Math.round(260+rr*260*t[1]),min:Math.round(30+rr*30)}); }
+    S.health[d]={active:Math.round(active),resting:1880+Math.round(rr*40),workouts:wk,updated:new Date().toISOString(),source:'demo'};
+    const eaten=2350+Math.round((rr-0.5)*700); S.log[d]={entries:[{id:'d'+i+'a',t:0,name:'Breakfast',kcal:Math.round(eaten*.27)},{id:'d'+i+'b',t:0,name:'Lunch',kcal:Math.round(eaten*.33)},{id:'d'+i+'c',t:0,name:'Dinner',kcal:Math.round(eaten*.4)}]};
+    if(i%3===0) S.weights[d]=lbToKg(182+i*0.07+(rr-.5)*1.6);
+  }
+  persist(); render(); toast('Demo data loaded (local only)');
+}
+
+/* test hooks */
+window.__bal={get S(){return S;},get PERSONAL(){return PERSONAL;},computeDay,dayQuality,fitPersonal,refit,toCSV,wkExtra,classify,rmrMifflin,rmrHB,rmrKatch,parseRaw,normHealth,addDays,ymd,todayStr,V,render};
+
+render();
+pull();
+setInterval(()=>{ if(!document.hidden) pull(); },60000);
+</script>
+</body>
+</html>

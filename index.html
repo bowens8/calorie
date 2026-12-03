@@ -60,7 +60,7 @@ h1,h2,h3{margin:0;font-weight:650;letter-spacing:-.01em}
 table{width:100%;border-collapse:collapse}
 .bk td{padding:9px 0;border-top:1px solid var(--line);font-size:14px}
 .bk tr:first-child td{border-top:0}
-.bk td.n{text-align:right;font-variant-numeric:tabular-nums}
+.bk td.n{text-align:right;font-variant-numeric:tabular-nums;padding-left:10px}
 .bk .w{color:var(--tx3);font-size:13px}
 .bk .a{font-weight:650}
 .bk .nm{display:flex;align-items:center;gap:9px}
@@ -221,6 +221,7 @@ const DEF = {
   errRest: 0.10,       // uncertainty band on the resting estimate
   personalMode: 'auto',   // 'auto' = learn from your data, 'off' = literature factors only
   keyLifts: [],           // exercise names shown in Trends → Key lifts
+  free: { 5: false, 6: false, wash: 0, over: 25 },  // weekday numbers (0=Sun) auto-flagged as no-limit days; wash = days after a no-limit day whose weigh-ins are ignored
   weighTime: 'am',        // 'am' = weigh-ins taken before the day's food; 'pm' = after
   sync: { url: '', secret: '' }
 };
@@ -296,7 +297,7 @@ function computeDay(date, opt={}){
   const h=S.health[date]||null;
   const entries=(S.log[date]&&S.log[date].entries)||[];
   const eatenRaw=sum(entries.map(e=>e.kcal));
-  const eaten=eatenRaw*(1+set.intakePad);
+  const eaten=eatenRaw*(1+set.intakePad), eatenM=Math.min(eatenRaw,freeCap(date))*(1+set.intakePad);
   const ready=profileReady(date);
   const rm=rmrFor(date);
   const isToday=date===todayStr();
@@ -324,7 +325,7 @@ function computeDay(date, opt={}){
   const band=Math.sqrt(Math.pow(rb.rest*rest,2)+sum(wk.map(w=>Math.pow((rb[w.cls]||0.25)*w.adj,2)))+Math.pow(rb.baseActive*nonWkAdj,2))*k;
   const allowance=burnFull-set.goal.deficit;
   return { date,isToday,frac,ready,hasHealth:!!(h&&(h.active>0||h.resting>0)),formula:rm.formula,personal:par.personal,
-    eatenRaw,eaten,entries,rmrBase,rmrFull,rest,restWatch:h?h.resting:0,
+    eatenRaw,eaten,eatenM,entries,rmrBase,rmrFull,rest,restWatch:h?h.resting:0,
     wk,wkWatch,wkTop,wkOver,incSum,nonWk,nonWkAdj,activeWatch,activeAdj,tef,k,
     watchTotal:(h?h.resting+h.active:0),
     burnSoFar,burnFull,net:eaten-burnSoFar,netFull:eaten-burnFull,
@@ -333,6 +334,18 @@ function computeDay(date, opt={}){
 
 /* ---------- data quality: which days may feed the personal model ---------- */
 function fmtClock(d){ return d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); }
+function isFree(date){
+  const L=S.log[date]; if(L&&typeof L.free==='boolean') return L.free;
+  const f=S.settings.free||{}; return !!f[parseYmd(date).getDay()];
+}
+function freeWash(){ const w=(S.settings.free||{}).wash; return Number.isFinite(w)?w:0; }
+function dayRaw(d){ return sum(((S.log[d]&&S.log[d].entries)||[]).map(e=>e.kcal)); }
+function freeCap(date){   // most a no-limit day counts for in averages and the model: normal-day average + a margin
+  if(!isFree(date)) return Infinity;
+  const v=[]; for(let i=1;i<=28;i++){ const d=addDays(date,-i), r=dayRaw(d); if(r>=800&&!isFree(d)) v.push(r); }
+  if(v.length<3) return Infinity; const o=(S.settings.free||{}).over; return mean(v)*(1+(Number.isFinite(o)?o:25)/100);
+}
+function nearFree(date){ const w=freeWash(); for(let i=1;i<=w;i++) if(isFree(addDays(date,-i))) return true; return false; }
 function dayQuality(date){
   if(date>=todayStr()) return {ok:false,code:'open',why:'Day still in progress'};
   const L=S.log[date]||{};
@@ -358,10 +371,14 @@ function dayQuality(date){
    factors as the prior: the data can only move a factor as far as it can justify. Each stretch of
    consecutive usable days gets its own intercept (w0), so gaps never corrupt the maths.            */
 const PKEYS=['rest','run','walk','cycle','hiit','strength','other','baseActive'];
-const PLAB={rest:'Resting (formula)',run:'Running',walk:'Walking / hiking',cycle:'Cycling',hiit:'HIIT / mixed',strength:'Strength',other:'Other workouts',baseActive:'Everyday movement'};
-const LIT={rest:1,...DEF.factors};
-const PRIOR_SD={rest:DEF.errRest,...DEF.errBand};
-const GATE={days:14,weighins:7,span:12,sd:250};
+const PK2=[...PKEYS,'free'];
+function freeBump(w,am){   // temporary scale weight (kg per 1000 kcal of θ) expected on weigh-in date w from no-limit days before it
+  let g=0; for(let L=1;L<=6;L++){ const d=addDays(w,-(am?L:L-1)); if(!isFree(d)) continue; const raw=dayRaw(d), cap=freeCap(d), ex=Math.max(0,raw-(Number.isFinite(cap)?cap:raw))*(1+S.settings.intakePad); g+=ex/1000*Math.exp(-(L-1)/2); } return g;
+}
+const PLAB={rest:'Resting (formula)',run:'Running',walk:'Walking / hiking',cycle:'Cycling',hiit:'HIIT / mixed',strength:'Strength',other:'Other workouts',baseActive:'Everyday movement',free:'No-limit-day scale bump (kg per +1,000 kcal)'};
+const LIT={rest:1,...DEF.factors,free:0.25};   // free = kg of temporary scale weight per +1,000 kcal over the cap (water, glycogen, gut contents)
+const PRIOR_SD={rest:DEF.errRest,...DEF.errBand,free:0.2};
+const GATE={days:21,weighins:10,span:18,sd:150,drift:0.15};   // set from Monte Carlo tests: 14 days barely beat the literature; 21+ days with ±150 kcal precision did
 
 function matInv(M){
   const n=M.length, A=M.map((r,i)=>[...r,...Array.from({length:n},(_,j)=>i===j?1:0)]);
@@ -377,7 +394,7 @@ function matInv(M){
 function dayComps(date){
   const c=computeDay(date), x={rest:c.rmrBase,run:0,walk:0,cycle:0,hiit:0,strength:0,other:0,baseActive:c.nonWk};
   c.wk.forEach(w=>{ x[w.cls]+=w.ke; });
-  return {x,I:c.eaten,T:c.tef};
+  return {x,I:c.eatenM,T:c.tef*(c.eaten?c.eatenM/c.eaten:1)};
 }
 function fitPersonal(){
   const out={ok:false,ready:false,nDays:0,nWeights:0,span:0,tdeeSd:NaN,why:''};
@@ -388,27 +405,28 @@ function fitPersonal(){
   const wDates=Object.keys(S.weights).sort();
   const segs=[]; let cur=null;
   for(let d=start; d<=end; d=addDays(d,1)){ if(dayQuality(d).ok){ if(!cur){cur={a:d,days:[]};segs.push(cur);} cur.days.push(d); } else cur=null; }
+  out.nUsable=segs.reduce((n,g)=>n+g.days.length,0);
   const Arows=[], Y=[]; const avg=Object.fromEntries(PKEYS.map(k=>[k,0])); let avgT=0, nDays=0, nSeg=0; const used=[];
   for(const seg of segs){
     const cx=PKEYS.map(()=>0); let cI=0,cT=0; const at={}; const sx=Object.fromEntries(PKEYS.map(k=>[k,0])); let sT=0;
     at[addDays(seg.a,-1)]={x:[...cx],I:0,T:0};
     for(const d of seg.days){ const cp=dayComps(d); PKEYS.forEach((k,i)=>{ cx[i]+=cp.x[k]; sx[k]+=cp.x[k]; }); cI+=cp.I; cT+=cp.T; sT+=cp.T; at[d]={x:[...cx],I:cI,T:cT}; }
     const rows=[];
-    for(const w of wDates){ const st=at[am?addDays(w,-1):w]; if(!st) continue; rows.push({w,y:S.weights[w]-(st.I-st.T)/KCAL_PER_KG,x:st.x.map(v=>v/KCAL_PER_KG)}); }
+    for(const w of wDates){ if(nearFree(w)) continue; const st=at[am?addDays(w,-1):w]; if(!st) continue; rows.push({w,y:S.weights[w]-(st.I-st.T)/KCAL_PER_KG,x:st.x.map(v=>v/KCAL_PER_KG),g:freeBump(w,am)}); }
     if(rows.length<2) continue;
     nSeg++; nDays+=seg.days.length; PKEYS.forEach(k=>{ avg[k]+=sx[k]; }); avgT+=sT;
-    const my=mean(rows.map(r=>r.y)), mx=PKEYS.map((_,i)=>mean(rows.map(r=>r.x[i])));
-    rows.forEach(r=>{ Arows.push(r.x.map((v,i)=>-(v-mx[i]))); Y.push(r.y-my); used.push(r.w); });
+    const my=mean(rows.map(r=>r.y)), mx=PKEYS.map((_,i)=>mean(rows.map(r=>r.x[i]))), mg=mean(rows.map(r=>r.g));
+    rows.forEach(r=>{ Arows.push([...r.x.map((v,i)=>-(v-mx[i])),r.g-mg]); Y.push(r.y-my); used.push(r.w); });
   }
   out.nDays=nDays; out.nWeights=used.length;
   if(used.length){ out.span=(parseYmd(used[used.length-1])-parseYmd(used[0]))/86400000; }
   const nEff=Y.length-nSeg; out.nEff=nEff;
   if(nEff<3||!nDays){ out.why=nDays?'Need more weigh-ins.':'No usable days with 2+ weigh-ins yet.'; return out; }
   PKEYS.forEach(k=>{ avg[k]/=nDays; }); avgT/=nDays;
-  const m0=PKEYS.map(k=>LIT[k]), sd0=PKEYS.map(k=>PRIOR_SD[k]);
+  const m0=PK2.map(k=>LIT[k]), sd0=PK2.map(k=>PRIOR_SD[k]);
   const solve=sigma=>{
-    const M=PKEYS.map((_,i)=>PKEYS.map((_,j)=>(i===j?1/(sd0[i]*sd0[i]):0)+sum(Arows.map(r=>r[i]*r[j]))/(sigma*sigma)));
-    const b=PKEYS.map((_,i)=>m0[i]/(sd0[i]*sd0[i])+sum(Arows.map((r,n)=>r[i]*Y[n]))/(sigma*sigma));
+    const M=PK2.map((_,i)=>PK2.map((_,j)=>(i===j?1/(sd0[i]*sd0[i]):0)+sum(Arows.map(r=>r[i]*r[j]))/(sigma*sigma)));
+    const b=PK2.map((_,i)=>m0[i]/(sd0[i]*sd0[i])+sum(Arows.map((r,n)=>r[i]*Y[n]))/(sigma*sigma));
     const V=matInv(M); return {V,th:V.map(row=>sum(row.map((v,j)=>v*b[j])))};
   };
   let sigma=0.6, sol=solve(sigma);
@@ -416,12 +434,13 @@ function fitPersonal(){
     const rss=sum(Arows.map((r,n)=>Math.pow(Y[n]-sum(r.map((v,i)=>v*sol.th[i])),2)));
     sigma=clamp(Math.sqrt(rss/(nEff-1)),0.3,1.2); sol=solve(sigma);
   }
-  const a=PKEYS.map(k=>avg[k]);
-  const tdeePrior=sum(PKEYS.map((k,i)=>m0[i]*a[i]))+avgT, tdeePost=sum(PKEYS.map((k,i)=>sol.th[i]*a[i]))+avgT;
-  const tdeeSd=Math.sqrt(sum(a.map((ai,i)=>sum(a.map((aj,j)=>ai*sol.V[i][j]*aj)))));
+  const a=[...PKEYS.map(k=>avg[k]),0];
+  const tdeePrior=sum(PK2.map((k,i)=>m0[i]*a[i]))+avgT, tdeePost=sum(PK2.map((k,i)=>sol.th[i]*a[i]))+avgT;
+  const tdeeSd=1.25*Math.sqrt(sum(a.map((ai,i)=>sum(a.map((aj,j)=>ai*sol.V[i][j]*aj)))));   // ×1.25: water-weight noise is autocorrelated, so the raw band was a little overconfident in tests
   out.ok=true; out.sigma=sigma; out.tdeePrior=tdeePrior; out.tdeePost=tdeePost; out.tdeeSd=tdeeSd; out.avg=avg;
-  out.theta={}; PKEYS.forEach((k,i)=>{ const sd=Math.sqrt(sol.V[i][i]); out.theta[k]={key:k,label:PLAB[k],lit:m0[i],sd0:sd0[i],mean:sol.th[i],sd,learned:sd/sd0[i]<0.85}; });
-  out.ready=nDays>=GATE.days&&used.length>=GATE.weighins&&out.span>=GATE.span&&tdeeSd<=GATE.sd&&nEff>=6;
+  out.theta={}; PK2.forEach((k,i)=>{ const sd=Math.sqrt(sol.V[i][i]); out.theta[k]={key:k,label:PLAB[k],lit:m0[i],sd0:sd0[i],mean:sol.th[i],sd,learned:sd/sd0[i]<0.85}; });
+  out.drift=tdeePost/tdeePrior-1; out.suspect=Math.abs(out.drift)>GATE.drift;
+  out.ready=nDays>=GATE.days&&used.length>=GATE.weighins&&out.span>=GATE.span&&tdeeSd<=GATE.sd&&nEff>=6&&!out.suspect;
   return out;
 }
 function refit(){
@@ -583,7 +602,6 @@ function viewToday(){
   if(!d.ready) banner=`<div class="banner"><span>ⓘ</span><div>Add your height, birth year and weight in <button data-act="tab" data-v="profile">Profile</button> so resting burn can be modeled. Until then burn shows as active energy only.</div></div>`;
   else if(!d.hasHealth) banner=`<div class="banner"><span>ⓘ</span><div>No Watch data for this day yet. ${syncOn()?'Tap <button data-act="syncnow">Sync Health</button> on your iPhone, or enter it manually below.':'Set up sync in <button data-act="tab" data-v="profile">Profile</button>, or enter it manually below.'}</div></div>`;
 
-  const recents=recentFoods();
   const wkMax=Math.max(1,...d.wk.map(w=>w.kcal));
 
   return `
@@ -621,18 +639,22 @@ function viewToday(){
       <input name="kcal" placeholder="kcal" inputmode="decimal" autocomplete="off" style="flex:1" required>
       <button class="btn pri" type="submit">Add</button>
     </form>
-    ${recents.length?`<div class="chips">${recents.map(r=>`<button class="qa" data-act="quick" data-n="${esc(r.name)}" data-k="${r.kcal}"><b>${esc(r.name||'Quick')}</b> ${r.kcal}</button>`).join('')}</div>`:''}
     ${d.entries.length?`<div class="entries" style="margin-top:8px">${[...d.entries].reverse().map(e=>`<div class="e"><span class="t">${e.t?new Date(e.t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):''}</span><span class="nm">${esc(e.name||'Food')}</span><b class="num">${fmt(e.kcal)}</b><button class="x" data-act="delFood" data-id="${e.id}" aria-label="Delete">×</button></div>`).join('')}</div>`:'<div class="empty" style="margin-top:8px">Nothing logged yet.</div>'}
+    <label class="skip"><input type="checkbox" data-act="toggleFree" ${isFree(date)?'checked':''}> No-limit day: still logged, but capped in averages and the model</label>
+    ${isFree(date)?'<div class="note">Everything you eat is logged and counted on this screen. For averages and the model this day counts at most '+(S.settings.free.over||0)+'% above your normal-day intake, and the model learns how much temporary scale weight these days add, so keep weighing in the mornings after.</div>':''}
     ${date<todayStr()?`<label class="skip"><input type="checkbox" data-act="toggleSkip" ${(S.log[date]&&S.log[date].skip)?'checked':''}> Exclude this day from the personal model</label>`:''}
   </div>
 
   ${fold('bk','Burn breakdown',(d.personal?'<span class="chip good">● Personal</span> ':'')+fmt(d.burnSoFar)+' kcal',`
     <table class="bk">
       ${bkRow('var(--violet)','Resting',d.restWatch,d.rest,d.ready?`${d.formula}${d.isToday?' · '+Math.round(d.frac*100)+'% of day':''}`:'needs profile')}
-      ${bkRow('var(--orange)','Active',d.activeWatch,d.activeAdj,d.hasHealth?'type-weighted':'no data')}
+      ${bkRow('var(--orange)','Active',d.activeWatch,d.activeAdj,d.hasHealth?'workouts carved out':'no data')}
+      ${d.hasHealth?`<tr><td class="nm" style="padding-left:20px"><div style="font-size:12.5px;color:var(--tx2)">Everyday movement</div></td><td class="n w" style="font-size:13px">${fmt(d.nonWk)}</td><td class="n a" style="font-size:13px">${fmt(d.nonWkAdj)}</td><td class="dl"></td></tr>`:''}
+      ${d.wk.map(w=>`<tr><td class="nm" style="padding-left:20px"><div style="font-size:12.5px;color:var(--tx2)">${esc(w.type)}${w.x?' <span style="color:var(--tx3)">(on top)</span>':''}</div></td><td class="n w" style="font-size:13px">${fmt(w.ke)}</td><td class="n a" style="font-size:13px">${fmt(w.adj)}</td><td class="dl">${w.ke>0&&w.f!==1?chipDelta(w.f-1):''}</td></tr>`).join('')}
       ${bkRow('var(--yellow)','Food digestion',null,d.tef,Math.round(set.tef*100)+'% of intake')}
       <tr class="tot"><td>Total burned</td><td class="n w">${d.hasHealth?fmt(d.watchTotal):'—'}</td><td class="n a">${fmt(d.burnSoFar)}</td><td class="dl">${d.hasHealth&&d.watchTotal?chipDelta(d.burnSoFar/d.watchTotal-1):''}</td></tr>
     </table>
+    ${d.hasHealth&&d.activeWatch>=150&&!d.wk.length?'<div class="note" style="color:var(--yellow)">Your Active total may include a run or walk the app can\'t see, so it is only getting the everyday-movement factor. Log it under Workouts below and its own correction applies (running ×0.80, walking ×0.90).</div>':''}
     <div class="note">Gray is the Watch, white is the model. ${d.nonWk>0?'Everyday movement = Active total − workouts in it ('+fmt(d.nonWk)+' kcal). ':''}See Method in Profile.</div>`)}
 
   <div class="card">
@@ -884,7 +906,7 @@ function liftChart(pts,metric){
 }
 function liftsCard(){
   const names=liftNames(), keys=S.settings.keyLifts||[], metric=V.liftMetric;
-  const chooser=names.length?`<div class="chips" style="margin-top:6px">${names.map(n=>`<button class="qa ${keys.some(k=>eqn(k,n))?'on':''}" data-act="liftToggle" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:'<div class="empty">Create a workout in Train, then choose which exercises to track here.</div>';
+  const chooser=names.length?`<button class="fh" data-act="liftPick" style="width:100%;margin-top:6px;padding:10px 0"><span class="ft">Choose exercises to track</span><span class="r">${keys.length} selected</span><span class="chev ${V.open.liftpick?'o':''}">›</span></button>${V.open.liftpick?`<div class="chips" style="margin-top:4px;max-height:220px;overflow:auto">${names.map(n=>`<button class="qa ${keys.some(k=>eqn(k,n))?'on':''}" data-act="liftToggle" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}`:'<div class="empty">Create a workout in Train, then choose which exercises to track here.</div>';
   const rows=keys.map(k=>{ const pts=liftSeries(k); if(!pts.length) return `<div class="lift"><div class="ln">${esc(k)}</div><div class="m" style="color:var(--tx3);font-size:12.5px">Nothing logged yet.</div></div>`;
     const last=pts[pts.length-1], first=pts[0], u=last.unit, dlt=liftVal(last,metric)-liftVal(first,metric);
     return `<div class="lift"><div style="display:flex;align-items:baseline;gap:10px"><div class="ln">${esc(k)}</div><div class="num" style="font-size:22px;font-weight:700;margin-left:auto">${fmtLift(liftVal(last,metric),u)}<small style="font-size:12px;color:var(--tx3)"> ${u}</small></div>
@@ -893,7 +915,7 @@ function liftsCard(){
       ${pts.length>1?`<div class="chart">${liftChart(pts,metric)}</div>`:''}</div>`; }).join('');
   return `<div class="card"><h3>Key lifts <span class="r"><span class="seg" style="padding:2px"><button class="${metric==='top'?'on':''}" data-act="liftMetric" data-v="top">Best</button><button class="${metric==='e1rm'?'on':''}" data-act="liftMetric" data-v="e1rm">Est. 1RM</button></span></span></h3>
     ${keys.length?rows:'<div class="empty" style="margin-bottom:8px">Pick the exercises you want to follow below.</div>'}
-    <div class="note" style="margin-top:12px">Choose what to track</div>${chooser}
+    ${chooser}
     <div class="note">Best is your top weight, reps, hold time or distance each session. Est. 1RM (weights only) uses the Epley formula, weight × (1 + reps ÷ 30), so a heavy low-rep set and a lighter high-rep set can be compared.</div></div>`;
 }
 function fold(key,title,right,body){
@@ -926,7 +948,7 @@ function recentFoods(){
 let TREND=[];
 function trendDays(){
   const out=[]; const end=addDays(todayStr(),-1);
-  for(let i=V.range-1;i>=0;i--){ const d=addDays(end,-i); const c=computeDay(d); out.push({d,c,logged:c.eatenRaw>0&&c.ready&&c.hasHealth}); }
+  for(let i=V.range-1;i>=0;i--){ const d=addDays(end,-i); const c=computeDay(d); out.push({d,c,logged:c.eatenRaw>0&&c.ready&&c.hasHealth,free:isFree(d)}); }
   return out;
 }
 function niceStep(raw){ const p=Math.pow(10,Math.floor(Math.log10(raw))); const f=raw/p; return (f<=1?1:f<=2?2:f<=5?5:10)*p; }
@@ -994,12 +1016,12 @@ function weightChart(){
 
 function viewTrends(){
   TREND=trendDays(); const L=TREND.filter(x=>x.logged);
-  const aE=mean(L.map(x=>x.c.eaten)), aB=mean(L.map(x=>x.c.burnFull)), aN=aE-aB;
+  const aE=mean(L.map(x=>x.c.eatenM)), aB=mean(L.map(x=>x.c.burnFull)), aN=aE-aB;
   return `
   <div class="top"><div><div class="date">Trends</div><div class="sub">Completed days · full-day burn</div></div>
     <div class="seg">${[7,14,30].map(n=>`<button class="${V.range===n?'on':''}" data-act="range" data-v="${n}">${n}d</button>`).join('')}</div></div>
   <div class="tiles">
-    <div class="tile"><div class="k">Avg eaten</div><div class="v num">${fmt(aE)}</div><div class="s">${L.length} days</div></div>
+    <div class="tile"><div class="k">Avg eaten</div><div class="v num">${fmt(aE)}</div><div class="s">${L.length} days${L.some(x=>x.free&&x.c.eatenRaw>x.c.eatenM/(1+S.settings.intakePad)+1)?' · no-limit days capped':''}</div></div>
     <div class="tile"><div class="k">Avg burned</div><div class="v num">${fmt(aB)}</div><div class="s">adjusted</div></div>
     <div class="tile"><div class="k">Avg net</div><div class="v num">${L.length?sgn(aN):'—'}</div><div class="s">${L.length?(aN<0?'deficit':'surplus'):''}</div></div>
   </div>
@@ -1019,13 +1041,14 @@ function personalCard(){
   const f=PERSONAL.fit, mode=S.settings.personalMode, on=PERSONAL.on;
   const chip=on?'<span class="chip good">● Active</span>':mode==='off'?'<span class="chip">Off</span>':'<span class="chip warn">Learning</span>';
   const pr=(label,have,goal)=>`<div style="margin-bottom:11px"><div style="display:flex;justify-content:space-between;font-size:13px"><span style="color:var(--tx2)">${label}</span><b class="num">${fmt(have)} / ${goal}</b></div><div class="bar"><b style="width:${(clamp(have/goal,0,1)*100).toFixed(0)}%;background:${have>=goal?'var(--green)':'var(--blue)'}"></b></div></div>`;
-  let body=pr('Days used by the fit',f.nDays,GATE.days)+pr('Weigh-ins used',f.nWeights,GATE.weighins)+pr('Days spanned by weigh-ins',f.span,GATE.span);
+  let body=`<div class="kv"><span>Usable days logged</span><b>${fmt(f.nUsable||0)}</b></div>`+pr('Days used by the fit',f.nDays,GATE.days)+pr('Weigh-ins used',f.nWeights,GATE.weighins)+pr('Days spanned by weigh-ins',f.span,GATE.span);
   if(f.ok){
+    if(f.suspect) body+=`<div class="banner" style="margin:8px 0"><span>⚠</span><div>Your data puts your burn ${Math.abs(f.drift*100).toFixed(0)}% ${f.drift<0?'below':'above'} the literature model, more than the ${GATE.drift*100}% the app will adopt on its own. That usually means food is being under-logged (or over-logged), weigh-ins are inconsistent, or the profile is off. The literature model stays in use until that is checked.</div></div>`;
     body+=`<div class="kv"><span>Burn-estimate precision</span><b>± ${fmt(f.tdeeSd)} kcal/day${f.tdeeSd>GATE.sd?' (needs ≤ '+GATE.sd+')':''}</b></div>`;
     body+=`<div class="grid2" style="margin:12px 0"><div class="tile" style="background:var(--card2)"><div class="k">Literature model</div><div class="v num">${fmt(f.tdeePrior)}</div><div class="s">avg kcal/day</div></div><div class="tile" style="background:var(--card2)"><div class="k">Your data says</div><div class="v num">${fmt(f.tdeePost)}</div><div class="s">± ${fmt(f.tdeeSd)} · ${sgn((f.tdeePost/f.tdeePrior-1)*100).replace(/(\d+)/,'$1%')}</div></div></div>`;
-    body+=`<table class="ev"><tr><th>Factor</th><th>Literature → yours</th><th>Status</th></tr>${PKEYS.map(k=>{const t=f.theta[k];return `<tr><td>${t.label}</td><td style="color:var(--tx)">×${t.lit.toFixed(2)} → ×${t.mean.toFixed(2)} <span style="color:var(--tx3)">±${t.sd.toFixed(2)}</span></td><td style="font-weight:500;color:var(--tx2)">${t.learned?'learning':'prior'}</td></tr>`;}).join('')}</table>`;
-  } else body+=`<div class="empty">${esc(f.why||'')}</div>`;
-  body+=`<div class="note">${on?'Your fitted factors are being used on every screen.':'Literature factors are in use until the model is ready (14+ days, 7+ weigh-ins over 12+ days, and ±250 kcal/day or better).'} Factors marked <b>prior</b> haven't moved because your data can't separate them yet. That is expected for activities you rarely do. Anything missing from your food log gets absorbed into the burn estimate, so log consistently.</div>`;
+    body+=`<table class="ev"><tr><th>Factor</th><th>Literature → yours</th><th>Status</th></tr>${PKEYS.map(k=>{const t=f.theta[k];return `<tr><td>${t.label}</td><td style="color:var(--tx)">×${t.lit.toFixed(2)} → ×${t.mean.toFixed(2)} <span style="color:var(--tx3)">±${t.sd.toFixed(2)}</span></td><td style="font-weight:500;color:var(--tx2)">${t.learned?'learning':'prior'}</td></tr>`;}).join('')}</table>`+(()=>{ const t=f.theta.free, lb=v=>(v*2.2046).toFixed(2); return `<div class="kv" style="margin-top:10px"><span>No-limit-day scale bump</span><b>${lb(t.mean)} lb per +1,000 kcal over the cap <span style="color:var(--tx3);font-weight:400">(${t.learned?'learned':'prior '+lb(t.lit)})</span></b></div><div class="note">Temporary water and glycogen weight that fades over about 3–5 days. The model subtracts it from the mornings after a no-limit day so it doesn't mistake it for a slower burn.</div>`; })();
+  } else body+=`<div class="empty">${esc(f.why||'')}${(f.nUsable||0)>f.nDays?' A usable day only counts toward the fit once it sits in a stretch with at least two weigh-ins, so weigh in every other day and keep logging.':''}</div>`;
+  body+=`<div class="note">${on?'Your fitted factors are being used on every screen.':'Literature factors are in use until the model is ready (21+ days, 10+ weigh-ins over 18+ days, and ±150 kcal/day or better).'} Factors marked <b>prior</b> haven't moved because your data can't separate them yet. That is expected for activities you rarely do. Anything missing from your food log gets absorbed into the burn estimate, so log consistently.</div>`;
   body+=`<div style="margin-top:10px"><button class="btn sm ${mode==='off'?'pri':''}" data-act="personalToggle">${mode==='off'?'Turn on auto-learning':'Turn off (literature factors only)'}</button></div>`;
   return {right:chip,body};
 }
@@ -1034,7 +1057,7 @@ function qualityCard(){
   for(let i=0;i<14;i++){ const d=addDays(end,-i); rows.push({d,q:dayQuality(d)}); }
   const ok=rows.filter(r=>r.q.ok).length;
   return {right:ok+' of 14 usable',body:`${rows.map(r=>`<div class="kv"><span>${md(r.d)}</span><b style="font-weight:600;color:var(--tx2)">${r.q.ok?'✓ usable':'⚠ '+esc(r.q.why)}</b></div>`).join('')}
-    <div class="note">A day feeds the model only if food is fully logged (800+ kcal), the Watch synced after 8:30 pm that day, and you haven't excluded it. Days that fail just split the record into stretches, so nothing is distorted.</div>`};
+    <div class="note">A day feeds the model only if food is fully logged (800+ kcal), the Watch synced after 8:30 pm that day, and you haven't excluded it. No-limit days still count, capped. Days that fail just split the record into stretches, so nothing is distorted.</div>`};
 }
 function toCSV(){
   const dates=[...new Set([...Object.keys(S.log),...Object.keys(S.health),...Object.keys(S.weights)])].sort();
@@ -1121,6 +1144,11 @@ function viewProfile(){
     ${sl('intakePad','Add-back for food-log under-counting',0,30,1,s.intakePad*100,'',true)}
     <div class="note">×1.00 trusts the Watch exactly. These are the literature starting points: lab studies in young adults, correcting only where studies agree on the direction of error. ${PERSONAL.on?'<b>Your personal model is active, so fitted values are used instead.</b> Turn it off in Trends to use these.':'Once the personal model has enough of your data it takes over automatically (see Trends).'}</div>
     <div class="fld" style="margin-top:12px"><label class="f">Weigh-ins are taken</label><div class="seg"><button class="${s.weighTime!=='pm'?'on':''}" data-act="weighTime" data-v="am">Morning, before food</button><button class="${s.weighTime==='pm'?'on':''}" data-act="weighTime" data-v="pm">Evening, after food</button></div><div class="hint">Pick one and keep it. It tells the model which days' food a weigh-in reflects.</div></div>
+    <div class="fld" style="margin-top:12px"><label class="f">No-limit days (auto-flagged each week)</label><div class="seg">${[[5,'Fri'],[6,'Sat'],[0,'Sun']].map(([k,l])=>`<button class="${s.free&&s.free[k]?'on':''}" data-act="freeDay" data-v="${k}">${l}</button>`).join('')}</div>
+      <div class="hint">Those days are fully logged, but in Trends averages and the model they count at most a set margin above your normal days. You can also flag any single day under Add food on Today.</div>
+      <label class="f" style="margin-top:10px">A no-limit day counts for at most</label><div class="seg">${[0,15,25,40].map(n=>`<button class="${(s.free.over||0)===n?'on':''}" data-act="freeOver" data-v="${n}">+${n}%</button>`).join('')}</div><div class="hint">above your average normal day (needs 3+ normal days logged; until then it counts in full).</div>
+      <label class="f" style="margin-top:10px">Also ignore weigh-ins for the next</label><div class="seg">${[0,1,2,3].map(n=>`<button class="${freeWash()===n?'on':''}" data-act="freeWash" data-v="${n}">${n} day${n===1?'':'s'}</button>`).join('')}</div>
+      <div class="hint">Research finds no real cap on how much you absorb (about 95% of what you eat gets absorbed, even on a huge day). The catch is the scale: carbs bring water with them, a few pounds that fade over several days. The model learns that bump from your own weigh-ins, so leave this at 0 unless you want those weigh-ins thrown out instead.</div></div>
     <div class="kv"><span>Personal model</span><b>${PERSONAL.on?'active':s.personalMode==='off'?'off':'learning'}</b></div>
   </div>
 
@@ -1311,6 +1339,11 @@ document.addEventListener('click',e=>{
     case 'copyIngest': navigator.clipboard&&navigator.clipboard.writeText(base()+'/health/'+todayStr()).then(()=>toast('Copied')); break;
     case 'personalToggle': S.settings.personalMode=S.settings.personalMode==='off'?'auto':'off'; saveSettings(); render(); break;
     case 'weighTime': S.settings.weighTime=a.dataset.v; saveSettings(); render(); break;
+    case 'toggleFree': { const L=S.log[V.date]=S.log[V.date]||{entries:[]}; L.free=a.checked; push('log/'+V.date); render(); break; }
+    case 'freeDay': { const k=+a.dataset.v; S.settings.free[k]=!S.settings.free[k]; saveSettings(); render(); break; }
+    case 'freeOver': S.settings.free.over=+a.dataset.v; saveSettings(); render(); break;
+    case 'freeWash': { S.settings.free.wash=+a.dataset.v; saveSettings(); render(); break; }
+    case 'liftPick': V.open.liftpick=!V.open.liftpick; render(); break;
     case 'toggleSkip': { const L=S.log[V.date]=S.log[V.date]||{entries:[]}; L.skip=a.checked; push('log/'+V.date); render(); break; }
     case 'exportCsv': { const blob=new Blob([toCSV()],{type:'text/csv'}); const u=URL.createObjectURL(blob); const l=document.createElement('a'); l.href=u; l.download='balance-data-'+todayStr()+'.csv'; l.click(); setTimeout(()=>URL.revokeObjectURL(u),2000); break; }
     case 'export': { const blob=new Blob([JSON.stringify({settings:{...S.settings,sync:undefined},log:S.log,weights:S.weights,wk:S.wk,plans:S.plans,sessions:S.sessions,health:S.health},null,1)],{type:'application/json'}); const u=URL.createObjectURL(blob); const l=document.createElement('a'); l.href=u; l.download='balance-'+todayStr()+'.json'; l.click(); setTimeout(()=>URL.revokeObjectURL(u),2000); break; }
@@ -1336,7 +1369,7 @@ function demo(){
 }
 
 /* test hooks */
-window.__bal={get S(){return S;},get V(){return V;},liftSeries,get PERSONAL(){return PERSONAL;},computeDay,dayQuality,fitPersonal,refit,toCSV,wkExtra,classify,rmrMifflin,rmrHB,rmrKatch,parseRaw,normHealth,addDays,ymd,todayStr,V,render};
+window.__bal={get S(){return S;},get V(){return V;},liftSeries,get PERSONAL(){return PERSONAL;},computeDay,isFree,freeCap,dayQuality,fitPersonal,refit,toCSV,wkExtra,classify,rmrMifflin,rmrHB,rmrKatch,parseRaw,normHealth,addDays,ymd,todayStr,V,render};
 
 render();
 pull();

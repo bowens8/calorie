@@ -183,7 +183,7 @@ details th{color:var(--tx3);font-weight:600}
 .ev td:last-child{text-align:right;white-space:nowrap;font-weight:650;color:var(--tx)}
 .ev td{color:var(--tx2)}
 .skip{display:flex;gap:10px;align-items:flex-start;font-size:12.5px;color:var(--tx3);margin-top:12px;line-height:1.4}
-.skip input{width:auto;margin-top:2px}
+.skip input[type=checkbox]{-webkit-appearance:checkbox;appearance:auto;width:18px;height:18px;min-width:18px;padding:0;margin:1px 0 0;accent-color:var(--blue);background:transparent;border-radius:4px}
 code{background:var(--card2);padding:2px 6px;border-radius:6px;font-size:12px;color:var(--tx2);word-break:break-all}
 .kv{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px}
 .kv:first-of-type{border-top:0}
@@ -266,6 +266,14 @@ function profileReady(date){ const p=S.settings.profile; return !!(weightKgFor(d
 function rmrMifflin(kg,cm,age,sex){ return 10*kg+6.25*cm-5*age+(sex==='m'?5:-161); }
 function rmrHB(kg,cm,age,sex){ return sex==='m'?88.362+13.397*kg+4.799*cm-5.677*age:447.593+9.247*kg+3.098*cm-4.330*age; }
 function rmrKatch(lbm){ return 370+21.6*lbm; }
+function watchDocsBody(){
+  const ds=Object.keys(S.health).sort().reverse().slice(0,7);
+  if(!ds.length) return '<div class="empty">Nothing received yet. Run the Shortcut, then check the project ID and secret in Sync.</div>';
+  return '<div class="note" style="margin-top:0">Each sync is filed under the date your Shortcut sends. Today is <b>'+todayStr()+'</b>.</div><table class="bk"><tr><th></th><th class="n">Active</th><th class="n">Resting</th><th class="n">Steps</th><th class="n">Synced</th></tr>'+ds.map(d=>{ const h=S.health[d]; return `<tr><td class="nm"><div>${d}${d===todayStr()?' ◀ today':''}</div></td><td class="n">${fmt(h.active)}</td><td class="n">${fmt(h.resting)}</td><td class="n">${fmt(h.steps)}</td><td class="n" style="color:var(--tx3)">${h.updated?relTime(h.updated):'—'}</td></tr>`; }).join('')+'</table><div class="hint">If a recent sync appears under the wrong date, fix the date line in the Shortcut. If today is missing but yesterday keeps updating, the Shortcut is still using yesterday\'s date.</div>';
+}
+function lastWatch(){   // the Watch document synced most recently, and which day it was filed under
+  let best=null; for(const d in S.health){ const u=S.health[d].updated; if(u&&(!best||u>best.updated)) best={d,updated:u}; } return best;
+}
 function rmrFor(date){
   if(!profileReady(date)) return {v:NaN,formula:'—'};
   const p=S.settings.profile, kg=weightKgFor(date), cm=p.heightIn*CM_PER_IN, age=ageOn(date);
@@ -544,8 +552,8 @@ async function pull(){
     for(const d in S.sessions){ if(S.sessions[d].length&&!(d in remote.sessions)) push('sessions/'+d); }
     if(!remote.settings) push('settings');
     persist();
-    const ups=Object.values(S.health).map(h=>h.updated).filter(Boolean).sort();
-    setSync(true,'Synced'+(ups.length?' · Watch data '+relTime(ups[ups.length-1]):''));
+    const lw=lastWatch();
+    setSync(true,'Synced'+(lw?' · Watch data '+relTime(lw.updated)+(lw.d!==todayStr()?' (for '+md(lw.d)+')':''):''));
     const ae=document.activeElement;
     if(!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))) render(); // don't wipe a half-typed entry
   }catch(e){ setSync(false,e.message==='Failed to fetch'?'Offline or bad project ID':e.message); }
@@ -600,7 +608,7 @@ function viewToday(){
 
   let banner='';
   if(!d.ready) banner=`<div class="banner"><span>ⓘ</span><div>Add your height, birth year and weight in <button data-act="tab" data-v="profile">Profile</button> so resting burn can be modeled. Until then burn shows as active energy only.</div></div>`;
-  else if(!d.hasHealth) banner=`<div class="banner"><span>ⓘ</span><div>No Watch data for this day yet. ${syncOn()?'Tap <button data-act="syncnow">Sync Health</button> on your iPhone, or enter it manually below.':'Set up sync in <button data-act="tab" data-v="profile">Profile</button>, or enter it manually below.'}</div></div>`;
+  else if(!d.hasHealth) banner=`<div class="banner"><span>ⓘ</span><div>No Watch data filed under ${date===todayStr()?'today':md(date)} yet.${(()=>{ const lw=lastWatch(); return lw&&lw.d!==date?' The most recent sync was filed under '+md(lw.d)+', so if you just ran the Shortcut, check its date line (it should be today\'s date, yyyy-MM-dd).':''; })()} ${syncOn()?'Tap <button data-act="syncnow">Sync Health</button> on your iPhone, or enter it manually below.':'Set up sync in <button data-act="tab" data-v="profile">Profile</button>, or enter it manually below.'}</div></div>`;
 
   const wkMax=Math.max(1,...d.wk.map(w=>w.kcal));
 
@@ -1168,7 +1176,7 @@ function viewProfile(){
       <button class="btn sm danger" data-act="clear">Erase local data</button>
     </div><input type="file" id="file" accept="application/json" style="display:none">
   </div>
-  ${(()=>{ const pc=personalCard(), qc=qualityCard(); return fold('pm','Personal model',pc.right,pc.body)+fold('dq','Data quality',qc.right,qc.body)+fold('meth','Method','What gets adjusted, and why',methodBody()); })()}`;
+  ${(()=>{ const pc=personalCard(), qc=qualityCard(); return fold('wd','Watch data received',(lastWatch()?relTime(lastWatch().updated):'none yet'),watchDocsBody())+fold('pm','Personal model',pc.right,pc.body)+fold('dq','Data quality',qc.right,qc.body)+fold('meth','Method','What gets adjusted, and why',methodBody()); })()}`;
 }
 
 /* ---------- method ---------- */

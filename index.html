@@ -266,6 +266,19 @@ function profileReady(date){ const p=S.settings.profile; return !!(weightKgFor(d
 function rmrMifflin(kg,cm,age,sex){ return 10*kg+6.25*cm-5*age+(sex==='m'?5:-161); }
 function rmrHB(kg,cm,age,sex){ return sex==='m'?88.362+13.397*kg+4.799*cm-5.677*age:447.593+9.247*kg+3.098*cm-4.330*age; }
 function rmrKatch(lbm){ return 370+21.6*lbm; }
+function estCard(date,d){
+  const L=S.log[date]||{}, e=L.est||{}, on=!!e.on, m=estFor(date);
+  const seg=(items,cur,act)=>`<div class="seg" style="flex-wrap:wrap">${items.map(([k,l])=>`<button type="button" class="${cur===k?'on':''}" data-act="${act}" data-v="${k}">${l}</button>`).join('')}</div>`;
+  const body=`<label class="skip" style="margin-top:0"><input type="checkbox" data-act="estOn" ${on?'checked':''}> Use my estimate for this day instead of the Watch</label>
+    ${on?`<div class="fld" style="margin-top:12px"><label class="f">How active were you (not counting a workout)?</label>${seg(EST_LV.map(x=>[x[0],x[1]]),e.lvl||'light','estLvl')}</div>
+    <label class="skip"><input type="checkbox" data-act="estWk" ${e.w?'checked':''}> I worked out</label>
+    ${e.w?`<div style="display:flex;margin-top:8px;gap:8px"><select data-est="type" style="flex:1">${EST_WT.map(x=>`<option value="${x[0]}" ${e.w.type===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select><input data-est="min" inputmode="decimal" value="${e.w.min||''}" placeholder="min" style="width:80px"></div>
+    <div class="fld" style="margin-top:8px">${seg([['easy','Easy'],['mod','Moderate'],['hard','Hard']],e.w.int||'mod','estInt')}</div>`:''}
+    <div class="kv" style="margin-top:12px"><span>Estimated active burn</span><b>${m?fmt(m.total):'—'} kcal</b></div>
+    ${m?`<div class="m" style="color:var(--tx3);font-size:12.5px">Everyday movement ${fmt(m.base)}${m.w?' + '+esc(m.w.type.toLowerCase())+' '+fmt(m.w.kcal):''}. Scaled to your weight; typical values, not measured.</div>`:''}
+    <div class="note">This day shows in Trends but is marked low quality and never used by the personal model. Turning this off goes back to the Watch data.</div>`:`<div class="note">Use this when the Watch didn't sync, wasn't worn, or recorded something clearly wrong. You pick an activity level and, if you trained, what and for how long.</div>`}`;
+  return fold('est','Activity estimate',on&&m?'~'+fmt(m.total)+' kcal':(d.hasHealth?'Watch data in use':'No Watch data'),body);
+}
 function watchDocsBody(){
   const ds=Object.keys(S.health).sort().reverse().slice(0,7);
   if(!ds.length) return '<div class="empty">Nothing received yet. Run the Shortcut, then check the project ID and secret in Sync.</div>';
@@ -300,9 +313,21 @@ function relBands(par){
   if(par.personal){ const o={rest:PERSONAL.sd.rest/par.rest}; ['run','walk','cycle','hiit','strength','other','baseActive'].forEach(k=>o[k]=PERSONAL.sd[k]/Math.max(.3,par.f[k])); return o; }
   return {rest:set.errRest,...set.errBand};
 }
+/* ---------- manual activity estimate (for days the Watch data is missing or wrong) ---------- */
+const EST_LV=[['rest','Mostly sitting',200],['light','Light, some walking',350],['feet','On my feet a lot',550],['high','Very active',800]];   // everyday kcal at 80 kg, excluding workouts
+const EST_MET={strength:[3.5,5,6],run:[8.3,9.8,11.5],walk:[3,3.8,4.8],cycle:[5.8,7.5,10],hiit:[6,8,10],other:[3,5,7]};   // easy / moderate / hard, from the Compendium of Physical Activities (approximate)
+const EST_WT=[['strength','Strength','Strength Training'],['run','Run','Running'],['walk','Walk / hike','Walking'],['cycle','Cycling','Cycling'],['hiit','HIIT / sports','HIIT'],['other','Other','Workout']];
+const ONES={run:1,walk:1,cycle:1,hiit:1,strength:1,other:1,baseActive:1};
+function estFor(date){
+  const e=S.log[date]&&S.log[date].est; if(!e||!e.on) return null;
+  const kg=weightKgFor(date)||80, lv=EST_LV.find(x=>x[0]===e.lvl)||EST_LV[1], base=Math.round(lv[2]*kg/80);
+  let w=null; if(e.w&&num(e.w.min)>0){ const t=EST_WT.find(x=>x[0]===e.w.type)||EST_WT[5], met=(EST_MET[t[0]]||EST_MET.other)[{easy:0,mod:1,hard:2}[e.w.int]??1];
+    w={type:t[2],kcal:Math.round((met-1)*kg*num(e.w.min)/60),min:num(e.w.min)}; }
+  return {base,w,total:base+(w?w.kcal:0)};
+}
 function computeDay(date, opt={}){
-  const set=S.settings, par=activeParams(), f=par.f;
-  const h=S.health[date]||null;
+  const set=S.settings, par=activeParams(), man=estFor(date), f=man?ONES:par.f;
+  const h=man?{active:man.total,resting:0,steps:0,hrSamples:0,updated:null,source:'estimate',workouts:man.w?[{type:man.w.type,kcal:man.w.kcal,min:man.w.min,mi:0,hr:0}]:[]}:(S.health[date]||null);
   const entries=(S.log[date]&&S.log[date].entries)||[];
   const eatenRaw=sum(entries.map(e=>e.kcal));
   const eaten=eatenRaw*(1+set.intakePad), eatenM=Math.min(eatenRaw,freeCap(date))*(1+set.intakePad);
@@ -332,7 +357,7 @@ function computeDay(date, opt={}){
   const rb=relBands(par);
   const band=Math.sqrt(Math.pow(rb.rest*rest,2)+sum(wk.map(w=>Math.pow((rb[w.cls]||0.25)*w.adj,2)))+Math.pow(rb.baseActive*nonWkAdj,2))*k;
   const allowance=burnFull-set.goal.deficit;
-  return { date,isToday,frac,ready,hasHealth:!!(h&&(h.active>0||h.resting>0)),formula:rm.formula,personal:par.personal,
+  return { date,isToday,frac,ready,est:!!man,hasHealth:!!(h&&(h.active>0||h.resting>0)),formula:rm.formula,personal:par.personal,
     eatenRaw,eaten,eatenM,entries,rmrBase,rmrFull,rest,restWatch:h?h.resting:0,
     wk,wkWatch,wkTop,wkOver,incSum,nonWk,nonWkAdj,activeWatch,activeAdj,tef,k,
     watchTotal:(h?h.resting+h.active:0),
@@ -360,6 +385,7 @@ function dayQuality(date){
   if(L.skip) return {ok:false,code:'skip',why:'Excluded by you'};
   const c=computeDay(date);
   if(!c.ready) return {ok:false,code:'profile',why:'Profile incomplete'};
+  if(c.est) return {ok:false,code:'manual',why:'Manual activity estimate (low quality)'};
   if(!c.hasHealth) return {ok:false,code:'nowatch',why:'No Watch data'};
   if(c.eatenRaw<800) return {ok:false,code:'food',why:c.eatenRaw?'Food log looks incomplete ('+fmt(c.eatenRaw)+' kcal)':'No food logged'};
   const h=S.health[date];
@@ -541,7 +567,7 @@ async function pull(){
     for(const d in remote.sessions){ if(!dirty.has('sessions/'+d)&&Array.isArray(remote.sessions[d])) S.sessions[d]=remote.sessions[d]; }
     // workouts added by hand in the app
     for(const d in remote.wk){ if(!dirty.has('wk/'+d)&&Array.isArray(remote.wk[d])) S.wk[d]=remote.wk[d]; }
-    if(remote.log) for(const d in remote.log){ if(!dirty.has('log/'+d)) S.log[d]={entries:Object.values((remote.log[d]||{}).entries||{}).filter(Boolean).map(e=>({id:e.id,t:e.t,name:e.name||'',kcal:num(e.kcal)})),skip:!!(remote.log[d]||{}).skip}; }
+    if(remote.log) for(const d in remote.log){ if(!dirty.has('log/'+d)) S.log[d]={entries:Object.values((remote.log[d]||{}).entries||{}).filter(Boolean).map(e=>({id:e.id,t:e.t,name:e.name||'',kcal:num(e.kcal)})),skip:!!(remote.log[d]||{}).skip,...(typeof (remote.log[d]||{}).free==='boolean'?{free:remote.log[d].free}:{}),...((remote.log[d]||{}).est?{est:remote.log[d].est}:{})}; }
     if(remote.weights) for(const d in remote.weights){ if(!dirty.has('weights/'+d)) S.weights[d]=num(remote.weights[d]); }
     if(remote.settings && !dirty.has('settings')){ const sy=S.settings.sync; S.settings=deepMerge(DEF,{...migrate(remote.settings),sync:sy}); }
     // first-time upload of local-only data
@@ -608,7 +634,7 @@ function viewToday(){
 
   let banner='';
   if(!d.ready) banner=`<div class="banner"><span>ⓘ</span><div>Add your height, birth year and weight in <button data-act="tab" data-v="profile">Profile</button> so resting burn can be modeled. Until then burn shows as active energy only.</div></div>`;
-  else if(!d.hasHealth) banner=`<div class="banner"><span>ⓘ</span><div>No Watch data filed under ${date===todayStr()?'today':md(date)} yet.${(()=>{ const lw=lastWatch(); return lw&&lw.d!==date?' The most recent sync was filed under '+md(lw.d)+', so if you just ran the Shortcut, check its date line (it should be today\'s date, yyyy-MM-dd).':''; })()} ${syncOn()?'Tap <button data-act="syncnow">Sync Health</button> on your iPhone, or enter it manually below.':'Set up sync in <button data-act="tab" data-v="profile">Profile</button>, or enter it manually below.'}</div></div>`;
+  else if(!d.hasHealth) banner=`<div class="banner"><span>ⓘ</span><div><button data-act="estStart" style="float:right;margin-left:8px">Estimate instead</button>No Watch data filed under ${date===todayStr()?'today':md(date)} yet.${(()=>{ const lw=lastWatch(); return lw&&lw.d!==date?' The most recent sync was filed under '+md(lw.d)+', so if you just ran the Shortcut, check its date line (it should be today\'s date, yyyy-MM-dd).':''; })()} ${syncOn()?'Tap <button data-act="syncnow">Sync Health</button> on your iPhone, or enter it manually below.':'Set up sync in <button data-act="tab" data-v="profile">Profile</button>, or enter it manually below.'}</div></div>`;
 
   const wkMax=Math.max(1,...d.wk.map(w=>w.kcal));
 
@@ -653,6 +679,7 @@ function viewToday(){
     ${date<todayStr()?`<label class="skip"><input type="checkbox" data-act="toggleSkip" ${(S.log[date]&&S.log[date].skip)?'checked':''}> Exclude this day from the personal model</label>`:''}
   </div>
 
+  ${estCard(date,d)}
   ${fold('bk','Burn breakdown',(d.personal?'<span class="chip good">● Personal</span> ':'')+fmt(d.burnSoFar)+' kcal',`
     <table class="bk">
       ${bkRow('var(--violet)','Resting',d.restWatch,d.rest,d.ready?`${d.formula}${d.isToday?' · '+Math.round(d.frac*100)+'% of day':''}`:'needs profile')}
@@ -1288,6 +1315,7 @@ document.addEventListener('submit',e=>{
 document.addEventListener('change',e=>{
   const el=e.target;
   if(el.classList&&el.classList.contains('ext')){ readEditor(); render(); return; }
+  if(el.dataset&&el.dataset.est){ const e=S.log[V.date]&&S.log[V.date].est; if(e&&e.w){ e.w[el.dataset.est]=el.dataset.est==='min'?(Math.max(0,Math.min(600,num(el.value)))):el.value; push('log/'+V.date); render(); } return; }
   if(el.id==='hft'||el.id==='hin'){ const ft=num(document.getElementById('hft').value), inch=num(document.getElementById('hin').value); S.settings.profile.heightIn=(ft||inch)?ft*12+inch:null; saveSettings(); render(); return; }
   if(el.id==='file'){ const f=el.files[0]; if(!f) return; f.text().then(t=>{ try{ const j=JSON.parse(t); S.log=j.log||{}; S.weights=j.weights||{}; S.wk=j.wk||{}; S.plans=j.plans||[]; S.sessions=j.sessions||{}; S.health=j.health||{}; if(j.settings){ const sy=S.settings.sync; S.settings=deepMerge(DEF,{...migrate(j.settings),sync:sy}); } persist(); if(syncOn()){ Object.keys(S.log).forEach(d=>push('log/'+d)); Object.keys(S.weights).forEach(d=>push('weights/'+d)); push('settings'); } render(); toast('Imported'); }catch(err){ toast('Not a valid export file'); } }); return; }
   const k=el.dataset&&el.dataset.k; if(!k) return;
@@ -1347,6 +1375,11 @@ document.addEventListener('click',e=>{
     case 'copyIngest': navigator.clipboard&&navigator.clipboard.writeText(base()+'/health/'+todayStr()).then(()=>toast('Copied')); break;
     case 'personalToggle': S.settings.personalMode=S.settings.personalMode==='off'?'auto':'off'; saveSettings(); render(); break;
     case 'weighTime': S.settings.weighTime=a.dataset.v; saveSettings(); render(); break;
+    case 'estStart': { const L=S.log[V.date]=S.log[V.date]||{entries:[]}; L.est={lvl:'light',w:null,...(L.est||{}),on:true}; V.open.est=true; push('log/'+V.date); render(); break; }
+    case 'estOn': { const L=S.log[V.date]=S.log[V.date]||{entries:[]}; L.est={lvl:'light',w:null,...(L.est||{}),on:a.checked}; push('log/'+V.date); render(); break; }
+    case 'estLvl': { S.log[V.date].est.lvl=a.dataset.v; push('log/'+V.date); render(); break; }
+    case 'estInt': { S.log[V.date].est.w.int=a.dataset.v; push('log/'+V.date); render(); break; }
+    case 'estWk': { const e=S.log[V.date].est; e.w=a.checked?{type:'strength',min:45,int:'mod'}:null; push('log/'+V.date); render(); break; }
     case 'toggleFree': { const L=S.log[V.date]=S.log[V.date]||{entries:[]}; L.free=a.checked; push('log/'+V.date); render(); break; }
     case 'freeDay': { const k=+a.dataset.v; S.settings.free[k]=!S.settings.free[k]; saveSettings(); render(); break; }
     case 'freeOver': S.settings.free.over=+a.dataset.v; saveSettings(); render(); break;
